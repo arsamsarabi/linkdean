@@ -13,6 +13,7 @@ vi.mock('@/hooks/bookmarks', () => ({ useSearchBookmarks: () => stable.search, u
 vi.mock('@/hooks/categories', () => ({ useCategories: () => stable.cats }))
 vi.mock('@/stores', () => ({
   useUi: (pick: (s: { vaultUnlocked: boolean }) => unknown) => pick({ vaultUnlocked: false }),
+  useShellUi: (pick: (s: { workspace: { kind: 'personal' } }) => unknown) => pick({ workspace: { kind: 'personal' } }),
 }))
 vi.mock('./useLibraryBookmarksInfinite', () => ({ useLibraryBookmarksInfinite: () => stable.pages }))
 

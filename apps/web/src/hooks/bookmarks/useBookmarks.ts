@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-query'
 import { api } from '@/api'
 import type { Bookmark, PageDetails, SearchResponse } from '@/schemas'
-import { useUi } from '@/stores'
+import { useShellUi, useUi } from '@/stores'
 
 export function useBookmarks(categoryId?: string | null, includeVault?: boolean): UseQueryResult<Bookmark[]> {
   const vaultUnlocked = useUi((s) => s.vaultUnlocked)
@@ -23,7 +23,12 @@ export function useBookmarks(categoryId?: string | null, includeVault?: boolean)
 
 /** Tag names for the filter picker (the library only loads one page of bookmarks at a time). */
 export function useTagNames(): UseQueryResult<string[]> {
-  return useQuery({ queryKey: ['bookmarks', 'tags'], queryFn: () => api.tags() })
+  const workspace = useShellUi((s) => s.workspace)
+  const teamId = workspace.kind === 'organization' ? workspace.teamId : null
+  return useQuery({
+    queryKey: ['bookmarks', 'tags', teamId],
+    queryFn: () => api.tags(teamId),
+  })
 }
 
 export function useSearchBookmarks(q: string, enabled: boolean): UseQueryResult<SearchResponse> {

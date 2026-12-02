@@ -62,7 +62,5 @@ Open defects are not listed here. They are `Known issue:` comments at the code t
 
 Not ranked against product features. Raise coverage as we go; every fix and feature already ships with tests. Playwright `@smoke` and most `@p1` already run on the throwaway stack in PR CI; remaining journey stubs stay in `apps/web/e2e/`:
 
-- Enable **LIB-02** (invalid URL on blur blocks Add). The drawer now validates; confirm smoke, then flip `test.fixme` to `test`.
-- **Share** P1 (`SHARE-*`): invite, accept, decline, revoke, public list link, with a second user (register is rate-limited; seed via API).
 - **P2** as feasible: archive viewer, admin screenshots and search reindex, public list report, passkey and SSO edges, plus the other skipped `@p2` stubs.
 - Optional: a Playwright project that greps only `@smoke` for faster local runs.
