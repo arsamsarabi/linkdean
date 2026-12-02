@@ -526,6 +526,12 @@ async fn finish_after_bookmark_is_vault_stores_no_page_text() {
     db::finish_archive(&pool, id, &[stored]).await.unwrap();
     let texts = db::html_page_texts(&pool, &[id]).await.unwrap();
     assert!(texts.get(&id).is_none());
+    // Finish recorded plaintext while the bookmark is vault — rekey must still find it.
+    let pending = db::archives_needing_rekey_for_bookmark(&pool, id)
+        .await
+        .unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].1, Some(vault.id));
 }
 
 #[tokio::test]

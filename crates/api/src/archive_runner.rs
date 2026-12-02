@@ -217,8 +217,6 @@ async fn capture(state: &AppState, id: Uuid, formats: &[ArchiveFormat]) -> Resul
             page_text,
         });
     }
-    // Known issue: finish-vs-vault-move can leave the HTML file unencrypted (slice-1).
-    // Suggested fix: rekey or check vault after finish / hold bookmark lock across capture+finish.
     let unused = match db::finish_archive(&state.pool, id, &stored).await {
         Ok(unused) => unused,
         Err(e) => {
@@ -227,6 +225,9 @@ async fn capture(state: &AppState, id: Uuid, formats: &[ArchiveFormat]) -> Resul
         }
     };
     remove_files(&dir, unused.iter()).await;
+    // Capture decided encryption from vault state at start; a move during capture+finish can
+    // leave plaintext on disk for a vault bookmark (or the reverse). Rekey with keys we hold.
+    reconcile_vault_after_finish(state, id, t.owner, t.vault).await;
     if t.vault.is_none() {
         match db::get_bookmark_raw(&state.pool, t.owner, id).await {
             Ok(raw) => {
@@ -301,55 +302,93 @@ pub async fn rekey_after_vault_move(state: AppState, keyring: VaultKeyring, owne
         }
     };
     for (row, target) in rows {
-        let (Ok(format), Some(old)) = (row.format(), row.file_name.clone()) else {
-            continue;
-        };
-        let dir = state.archive_dir(row.bookmark_id);
-        let result = async {
-            let bytes = tokio::fs::read(dir.join(&old))
-                .await
-                .map_err(|e| e.to_string())?;
-            let plain = match (row.key_vault_id, &row.nonce) {
-                (Some(v), Some(nonce)) => {
-                    let key = keyring.get(v).ok_or("the old vault is locked")?;
-                    crypto::decrypt_archive(key, v, row.bookmark_id, format, &bytes, nonce)
-                        .map_err(|e| e.to_string())?
-                }
-                _ => bytes,
-            };
-            let (body, nonce) = match target {
-                Some(v) => {
-                    let key = keyring.get(v).ok_or("the new vault is locked")?;
-                    let (ct, nonce) =
-                        crypto::encrypt_archive(key, v, row.bookmark_id, format, &plain)
-                            .map_err(|e| e.to_string())?;
-                    (ct, Some(nonce))
-                }
-                None => (plain, None),
-            };
-            let new = write_file(&dir, format, &body)
-                .await
-                .map_err(|e| e.to_string())?;
-            let swapped = db::set_archive_key(
-                &state.pool,
-                row.bookmark_id,
-                format,
-                &old,
-                &new,
-                target,
-                nonce,
-            )
-            .await
-            .map_err(|e| e.to_string())?;
-            let unused = if swapped { old.clone() } else { new };
-            remove_files(&dir, std::iter::once(&unused)).await;
-            Ok::<(), String>(())
-        }
-        .await;
-        if let Err(e) = result {
-            warn!(bookmark_id = %row.bookmark_id, error = %e, "archive re-key failed");
+        let bookmark_id = row.bookmark_id;
+        if let Err(e) = rekey_copy(&state, &keyring, row, target).await {
+            warn!(bookmark_id = %bookmark_id, error = %e, "archive re-key failed");
         }
     }
+}
+
+/// After finish: if the bookmark's vault changed during capture, encrypt (or decrypt) to match.
+async fn reconcile_vault_after_finish(
+    state: &AppState,
+    bookmark_id: Uuid,
+    owner: Uuid,
+    capture_vault: Option<(Uuid, [u8; 32])>,
+) {
+    let pending = match db::archives_needing_rekey_for_bookmark(&state.pool, bookmark_id).await {
+        Ok(rows) => rows,
+        Err(e) => {
+            warn!(bookmark_id = %bookmark_id, error = %e, "archive vault check after finish failed");
+            return;
+        }
+    };
+    if pending.is_empty() {
+        return;
+    }
+    let mut keyring = VaultKeyring::default();
+    if let Some((vault_id, key)) = capture_vault {
+        keyring.insert(vault_id, key);
+    }
+    for (row, target) in &pending {
+        for vault_id in [row.key_vault_id, *target].into_iter().flatten() {
+            if keyring.get(vault_id).is_some() {
+                continue;
+            }
+            if let Some(key) = state.vault_keys.user_key(owner, vault_id) {
+                keyring.insert(vault_id, key);
+            }
+        }
+    }
+    for (row, target) in pending {
+        let id = row.bookmark_id;
+        if let Err(e) = rekey_copy(state, &keyring, row, target).await {
+            warn!(bookmark_id = %id, error = %e, "archive re-key after finish failed");
+        }
+    }
+}
+
+/// Re-encrypt one stored copy toward `target` (None = plaintext).
+async fn rekey_copy(
+    state: &AppState,
+    keyring: &VaultKeyring,
+    row: db::ArchiveRow,
+    target: Option<Uuid>,
+) -> Result<(), String> {
+    let bookmark_id = row.bookmark_id;
+    let (Ok(format), Some(old)) = (row.format(), row.file_name.clone()) else {
+        return Ok(());
+    };
+    let dir = state.archive_dir(bookmark_id);
+    let bytes = tokio::fs::read(dir.join(&old))
+        .await
+        .map_err(|e| e.to_string())?;
+    let plain = match (row.key_vault_id, &row.nonce) {
+        (Some(v), Some(nonce)) => {
+            let key = keyring.get(v).ok_or("the old vault is locked")?;
+            crypto::decrypt_archive(key, v, bookmark_id, format, &bytes, nonce)
+                .map_err(|e| e.to_string())?
+        }
+        _ => bytes,
+    };
+    let (body, nonce) = match target {
+        Some(v) => {
+            let key = keyring.get(v).ok_or("the new vault is locked")?;
+            let (ct, nonce) = crypto::encrypt_archive(key, v, bookmark_id, format, &plain)
+                .map_err(|e| e.to_string())?;
+            (ct, Some(nonce))
+        }
+        None => (plain, None),
+    };
+    let new = write_file(&dir, format, &body)
+        .await
+        .map_err(|e| e.to_string())?;
+    let swapped = db::set_archive_key(&state.pool, bookmark_id, format, &old, &new, target, nonce)
+        .await
+        .map_err(|e| e.to_string())?;
+    let unused = if swapped { old.clone() } else { new };
+    remove_files(&dir, std::iter::once(&unused)).await;
+    Ok(())
 }
 
 /// Removes files no record points at: copies of purged bookmarks (Trash, folders, accounts) and
@@ -406,6 +445,9 @@ async fn sweep(state: &AppState) -> anyhow::Result<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::Config;
+    use crate::vault_keys::VaultSession;
+    use linkdean_core::CreateBookmark;
 
     #[tokio::test]
     async fn a_written_file_appears_whole_under_a_fresh_name() {
@@ -423,5 +465,184 @@ mod tests {
         assert!(names.iter().all(|n| !n.ends_with(".tmp")), "{names:?}");
         remove_files(&dir, [a, b].iter()).await;
         tokio::fs::remove_dir(&dir).await.unwrap();
+    }
+
+    /// Finish wrote plaintext while the bookmark was already in a vault (capture started
+    /// outside, move won the race). Reconcile must encrypt before the file is left that way.
+    #[tokio::test]
+    async fn finish_vs_vault_move_reencrypts_plaintext_html() {
+        let Ok(url) = std::env::var("DATABASE_URL") else {
+            eprintln!(
+                "skipping finish_vs_vault_move_reencrypts_plaintext_html: DATABASE_URL unset"
+            );
+            return;
+        };
+        if db::connect(&url).await.is_err() {
+            eprintln!(
+                "skipping finish_vs_vault_move_reencrypts_plaintext_html: DATABASE_URL unreachable"
+            );
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("ld-archive-race-{}", Uuid::new_v4().simple()));
+        for (k, v) in [
+            ("DATABASE_URL", url.as_str()),
+            ("SESSION_SECRET", "archive-race-session-secret-0001"),
+            ("ALLOW_DEFAULT_SECRETS", "true"),
+            ("MEILI_URL", "http://127.0.0.1:9"),
+            ("MEILI_MASTER_KEY", "archive-race-meili-key-000001"),
+            ("APP_URL", "http://localhost:5199"),
+            ("AVATAR_DIR", dir.join("avatars").to_str().unwrap()),
+            ("PREVIEW_DIR", dir.join("previews").to_str().unwrap()),
+            ("ARCHIVE_DIR", dir.join("archives").to_str().unwrap()),
+        ] {
+            // Edition 2021: setting variables is safe. No other test reads these.
+            std::env::set_var(k, v);
+        }
+        let state = AppState::new(Config::from_env().expect("config"))
+            .await
+            .expect("state");
+
+        let email = format!("race-{}@archives.test", Uuid::new_v4());
+        let owner = db::create_user(
+            &state.pool,
+            &email,
+            Some("account-password"),
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("user");
+        db::mark_email_verified(&state.pool, owner.id)
+            .await
+            .expect("verify");
+        let (vault, key, _) =
+            db::create_vault(&state.pool, owner.id, "Race vault", "vault-passphrase")
+                .await
+                .expect("vault");
+        let session = VaultSession::from_token("archive-race-session-token");
+        state
+            .vault_keys
+            .insert(&session, owner.id, vault.id, key, None)
+            .expect("unlock");
+
+        let id = db::create_bookmark(
+            &state.pool,
+            owner.id,
+            CreateBookmark {
+                url: "https://race.example/page".into(),
+                title: Some("Race".into()),
+                ..Default::default()
+            },
+            &VaultKeyring::default(),
+        )
+        .await
+        .expect("bookmark")
+        .id;
+
+        db::request_archive(
+            &state.pool,
+            owner.id,
+            id,
+            &[ArchiveFormat::Html],
+            &VaultKeyring::default(),
+        )
+        .await
+        .expect("queue");
+        loop {
+            let (got, formats) = db::claim_next_archive(&state.pool)
+                .await
+                .expect("claim")
+                .expect("queued");
+            if got == id {
+                break;
+            }
+            db::fail_archive(&state.pool, got, &formats, "drained")
+                .await
+                .expect("drain");
+        }
+
+        // Vault move wins while capture is still running (plaintext not written yet).
+        let mut keyring = VaultKeyring::default();
+        keyring.insert(vault.id, key);
+        let outcome = db::move_to_vault(
+            &state.pool,
+            owner.id,
+            linkdean_core::MoveToVaultRequest {
+                category_ids: vec![],
+                bookmark_ids: vec![id],
+                destination_vault_id: Some(vault.id),
+            },
+            &keyring,
+        )
+        .await
+        .expect("move");
+        assert!(matches!(
+            outcome,
+            linkdean_core::VaultMoveOutcome::Moved { .. }
+        ));
+
+        // Capture finishes as if it never saw the vault (the race).
+        let plain = b"<html>secret body</html>";
+        let name = write_file(&state.archive_dir(id), ArchiveFormat::Html, plain)
+            .await
+            .expect("write");
+        db::finish_archive(
+            &state.pool,
+            id,
+            &[db::StoredCopy {
+                format: ArchiveFormat::Html,
+                file_name: name.clone(),
+                bytes: plain.len() as i64,
+                content_type: "text/html".into(),
+                final_url: Some("https://race.example/page".into()),
+                key_vault_id: None,
+                nonce: None,
+                page_text: Some("secret body".into()),
+            }],
+        )
+        .await
+        .expect("finish");
+        assert_eq!(
+            db::archives_needing_rekey_for_bookmark(&state.pool, id)
+                .await
+                .unwrap()
+                .len(),
+            1,
+            "without reconcile the plaintext copy is mismatched"
+        );
+        assert_eq!(
+            tokio::fs::read(state.archive_dir(id).join(&name))
+                .await
+                .unwrap(),
+            plain
+        );
+
+        reconcile_vault_after_finish(&state, id, owner.id, None).await;
+
+        assert!(db::archives_needing_rekey_for_bookmark(&state.pool, id)
+            .await
+            .unwrap()
+            .is_empty());
+        let row = db::archive_row(&state.pool, id, ArchiveFormat::Html)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(row.key_vault_id, Some(vault.id));
+        let sealed = tokio::fs::read(state.archive_dir(id).join(row.file_name.as_ref().unwrap()))
+            .await
+            .unwrap();
+        assert_ne!(sealed, plain, "on-disk bytes must be ciphertext");
+        let opened = crypto::decrypt_archive(
+            &key,
+            vault.id,
+            id,
+            ArchiveFormat::Html,
+            &sealed,
+            row.nonce.as_ref().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(opened, plain);
+        let _ = tokio::fs::remove_dir_all(&dir).await;
     }
 }
