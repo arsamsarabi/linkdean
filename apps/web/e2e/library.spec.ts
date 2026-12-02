@@ -38,7 +38,7 @@ test.describe('Library', () => {
     await expect(add).toBeDisabled() // empty URL
     await drawer.getByLabel('URL').fill('not a url')
     await drawer.getByLabel('URL').blur()
-    await expect(drawer.getByText(/valid.*(url|address)/i)).toBeVisible()
+    await expect(drawer.getByText(/Enter a valid web address/i)).toBeVisible()
     await expect(add).toBeDisabled()
   })
   test('LIB-03 @library @smoke: open library and see saved bookmark — assert saved bookmark card is visible on /library', async ({

@@ -262,9 +262,15 @@ export function BookmarkDrawer({
               setUrlError(null)
             }
           }}
-          onBlur={() => {
+          onBlur={(e) => {
+            // Read the input value — draft may still be stale after Playwright fill()+blur().
             // Empty stays the required-field case on submit; blur only flags a typed non-URL.
-            setUrlError(draft.url.trim() ? checkUrl() : null)
+            const raw = e.currentTarget.value.trim()
+            if (!raw) {
+              setUrlError(null)
+              return
+            }
+            setUrlError(isFetchableUrl(withWebScheme(raw)) ? null : 'Enter a valid web address (http:// or https://)')
           }}
         />
         {showFetch ? (
