@@ -67,8 +67,9 @@ pub struct ListQuery {
     pub vault: Option<String>,
     #[serde(default)]
     pub vault_only: bool,
-    // Known issue: team-space list via `?team_id=` is not wired yet; create with body
-    // `team_id` works, and folder-scoped lists under a team category work via access checks.
+    /// When set (and `folder` / `category_id` are unset), list this team space.
+    #[serde(default)]
+    pub team_id: Option<Uuid>,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -114,6 +115,7 @@ fn page_filter(
     let vault_only = q.vault_only || matches!(q.vault.as_deref(), Some("1") | Some("true"));
     Ok(BookmarkPageFilter {
         folder,
+        team_id: q.team_id,
         tags: split_csv(q.tag.as_deref()),
         flags: split_csv(q.flag.as_deref()),
         since,

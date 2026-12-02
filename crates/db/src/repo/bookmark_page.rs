@@ -5,7 +5,7 @@ use super::shares::{list_shared_categories, require_category_read};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use chrono::{DateTime, Utc};
-use linkdean_core::{Bookmark, BookmarkView, Error, Result, VaultKeyring};
+use linkdean_core::{Bookmark, BookmarkView, Error, Result, TeamRole, VaultKeyring};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, Postgres, QueryBuilder};
 use uuid::Uuid;
@@ -50,6 +50,8 @@ impl BookmarkSort {
 pub struct BookmarkPageFilter {
     /// Category UUID, `uncategorized`, or `None` = whole library (owned + shared).
     pub folder: Option<String>,
+    /// When set (and `folder` is unset), list this team space instead of the personal library.
+    pub team_id: Option<Uuid>,
     pub tags: Vec<String>,
     pub flags: Vec<String>,
     pub since: Option<DateTime<Utc>>,
@@ -155,6 +157,12 @@ enum Scope {
     Folder(Uuid),
     /// The viewer's own bookmarks plus those in folders shared with them.
     Library { shared: Vec<Uuid> },
+    /// Team-space root: loose team bookmarks plus those filed in readable team folders.
+    /// `readable_folders = None` means every folder in the team (Maintainer / org admin).
+    Team {
+        team_id: Uuid,
+        readable_folders: Option<Vec<Uuid>>,
+    },
 }
 
 /// `FROM … WHERE …` for a scope and filter. Every value is a bound parameter.
@@ -223,6 +231,38 @@ fn push_from_where(
                 qb.push("))))");
             }
             qb.push(")");
+        }
+        Scope::Team {
+            team_id,
+            readable_folders,
+        } => {
+            qb.push("b.team_id = ");
+            qb.push_bind(*team_id);
+            qb.push(" AND (");
+            qb.push_bind(filter.include_deleted);
+            qb.push(" OR b.deleted_at IS NULL)");
+            match readable_folders {
+                None => {}
+                Some(folders) => {
+                    // Loose (unfiled) team bookmarks are team-wide; filed ones need a
+                    // readable folder (restricted folders excluded for non-Maintainers).
+                    qb.push(
+                        " AND ((b.category_id IS NULL AND NOT EXISTS (\
+                         SELECT 1 FROM bookmark_categories bc WHERE bc.bookmark_id = b.id))",
+                    );
+                    if !folders.is_empty() {
+                        qb.push(" OR (b.category_id = ANY(");
+                        qb.push_bind(folders.clone());
+                        qb.push(
+                            ") OR EXISTS (SELECT 1 FROM bookmark_categories bc \
+                             WHERE bc.bookmark_id = b.id AND bc.category_id = ANY(",
+                        );
+                        qb.push_bind(folders.clone());
+                        qb.push(")))");
+                    }
+                    qb.push(")");
+                }
+            }
         }
     }
     if filter.vault_only {
@@ -322,6 +362,8 @@ async fn resolve(
     } else {
         filter.include_vault && !keyring.is_empty()
     };
+    // Folder-scoped lists already gate via category access (including team folders).
+    // `team_id` alone selects the team-space root list.
     let scope = match filter.folder.as_deref() {
         Some("uncategorized") => Scope::Uncategorized,
         Some(fid) if fid != "all" => {
@@ -330,12 +372,52 @@ async fn resolve(
             require_category_read(pool, user_id, cid).await?;
             Scope::Folder(cid)
         }
-        _ => {
-            let shared = list_shared_categories(pool, user_id, true).await?;
-            Scope::Library {
-                shared: shared.into_iter().map(|(c, _)| c.id).collect(),
+        _ => match filter.team_id {
+            Some(team_id) => {
+                let role = super::organizations::require_team_role(
+                    pool,
+                    user_id,
+                    team_id,
+                    TeamRole::Viewer,
+                )
+                .await?;
+                let readable_folders = if role.at_least(TeamRole::Maintainer) {
+                    None
+                } else {
+                    let rows: Vec<(Uuid,)> = sqlx::query_as(
+                        r#"
+                        SELECT id FROM categories
+                        WHERE team_id = $1 AND deleted_at IS NULL
+                        "#,
+                    )
+                    .bind(team_id)
+                    .fetch_all(pool)
+                    .await
+                    .map_err(|e| Error::msg(e.to_string()))?;
+                    let mut ids = Vec::with_capacity(rows.len());
+                    for (id,) in rows {
+                        if super::categories::user_passes_team_folder_restrictions(
+                            pool, user_id, id,
+                        )
+                        .await?
+                        {
+                            ids.push(id);
+                        }
+                    }
+                    Some(ids)
+                };
+                Scope::Team {
+                    team_id,
+                    readable_folders,
+                }
             }
-        }
+            None => {
+                let shared = list_shared_categories(pool, user_id, true).await?;
+                Scope::Library {
+                    shared: shared.into_iter().map(|(c, _)| c.id).collect(),
+                }
+            }
+        },
     };
     Ok((scope, include_vault))
 }

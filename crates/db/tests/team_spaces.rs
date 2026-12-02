@@ -3,7 +3,7 @@
 use linkdean_core::{
     CreateBookmark, CreateCategory, CreateOrganization, Error, MoveToTeam, TeamRole, VaultKeyring,
 };
-use linkdean_db::{self as db};
+use linkdean_db::{self as db, BookmarkPageFilter};
 use uuid::Uuid;
 
 async fn pool_or_skip() -> Option<sqlx::PgPool> {
@@ -348,4 +348,117 @@ async fn team_bookmark_create() {
     .expect("bookmark");
     assert!(bm.owner_user_id.is_none());
     assert_eq!(bm.team_id, Some(team_id));
+}
+
+#[tokio::test]
+async fn team_bookmark_list_by_team_id() {
+    let Some(pool) = pool_or_skip().await else {
+        return;
+    };
+    let owner = user(&pool, "own").await;
+    let outsider = user(&pool, "out").await;
+    let (_, team_id) = org_with_general(&pool, &owner).await;
+    let folder = db::create_category(
+        &pool,
+        owner.id,
+        CreateCategory {
+            name: "Links".into(),
+            parent_id: None,
+            is_hidden: false,
+            vault_id: None,
+            icon: None,
+            team_id: Some(team_id),
+        },
+    )
+    .await
+    .expect("folder");
+
+    let filed = db::create_bookmark(
+        &pool,
+        owner.id,
+        CreateBookmark {
+            url: "https://example.test/team-filed".into(),
+            title: Some("Filed".into()),
+            category_id: Some(folder.id),
+            team_id: Some(team_id),
+            ..Default::default()
+        },
+        &VaultKeyring::default(),
+    )
+    .await
+    .expect("filed");
+    let loose = db::create_bookmark(
+        &pool,
+        owner.id,
+        CreateBookmark {
+            url: "https://example.test/team-loose".into(),
+            title: Some("Loose".into()),
+            team_id: Some(team_id),
+            ..Default::default()
+        },
+        &VaultKeyring::default(),
+    )
+    .await
+    .expect("loose");
+    let personal = db::create_bookmark(
+        &pool,
+        owner.id,
+        CreateBookmark {
+            url: "https://example.test/personal".into(),
+            title: Some("Personal".into()),
+            ..Default::default()
+        },
+        &VaultKeyring::default(),
+    )
+    .await
+    .expect("personal");
+
+    let page = db::list_bookmarks_page(
+        &pool,
+        owner.id,
+        BookmarkPageFilter {
+            team_id: Some(team_id),
+            limit: 50,
+            ..Default::default()
+        },
+        &VaultKeyring::default(),
+    )
+    .await
+    .expect("team list");
+    let ids: Vec<_> = page.items.iter().map(|b| b.id).collect();
+    assert!(ids.contains(&filed.id), "filed team bookmark");
+    assert!(ids.contains(&loose.id), "loose team bookmark");
+    assert!(!ids.contains(&personal.id), "personal excluded");
+    assert_eq!(page.total, 2);
+
+    let empty_other = db::list_bookmarks_page(
+        &pool,
+        owner.id,
+        BookmarkPageFilter {
+            team_id: Some(Uuid::new_v4()),
+            limit: 50,
+            ..Default::default()
+        },
+        &VaultKeyring::default(),
+    )
+    .await;
+    assert!(matches!(
+        empty_other,
+        Err(Error::NotFound | Error::Forbidden)
+    ));
+
+    assert!(matches!(
+        db::list_bookmarks_page(
+            &pool,
+            outsider.id,
+            BookmarkPageFilter {
+                team_id: Some(team_id),
+                limit: 50,
+                ..Default::default()
+            },
+            &VaultKeyring::default(),
+        )
+        .await,
+        Err(Error::NotFound | Error::Forbidden)
+    ));
 }
