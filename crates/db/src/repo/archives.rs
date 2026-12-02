@@ -548,6 +548,40 @@ pub async fn archives_needing_rekey(
         .collect())
 }
 
+/// Like [`archives_needing_rekey`], scoped to one bookmark — used after finish when capture
+/// may have raced a vault move.
+pub async fn archives_needing_rekey_for_bookmark(
+    pool: &PgPool,
+    bookmark_id: Uuid,
+) -> Result<Vec<(ArchiveRow, Option<Uuid>)>> {
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        #[sqlx(flatten)]
+        row: ArchiveRow,
+        target_vault_id: Option<Uuid>,
+    }
+    let rows = sqlx::query_as::<_, Row>(
+        r#"
+        SELECT a.bookmark_id, a.format, a.status, a.file_name, a.bytes, a.content_type,
+               a.final_url, a.key_vault_id, a.nonce, a.captured_at, a.error,
+               b.vault_id AS target_vault_id
+        FROM bookmark_archives a
+        JOIN bookmarks b ON b.id = a.bookmark_id
+        WHERE a.bookmark_id = $1
+          AND a.file_name IS NOT NULL
+          AND a.key_vault_id IS DISTINCT FROM b.vault_id
+        "#,
+    )
+    .bind(bookmark_id)
+    .fetch_all(pool)
+    .await
+    .map_err(db_err)?;
+    Ok(rows
+        .into_iter()
+        .map(|r| (r.row, r.target_vault_id))
+        .collect())
+}
+
 /// Point a copy at its re-encrypted file, if it still holds `old_file`. Returns whether it did;
 /// when not, the caller deletes the new file instead of the old one.
 pub async fn set_archive_key(
