@@ -7341,6 +7341,16 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "description": "When set (and `folder` / `category_id` are unset), list this team space.",
+            "in": "query",
+            "name": "team_id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7744,6 +7754,16 @@
             "required": false,
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "description": "When set (and `folder` / `category_id` are unset), list this team space.",
+            "in": "query",
+            "name": "team_id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],

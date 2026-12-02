@@ -233,6 +233,7 @@ fn saved_to_page_filter(filters: &SavedSearchFilters) -> Result<BookmarkPageFilt
     };
     Ok(BookmarkPageFilter {
         folder,
+        team_id: None,
         tags: filters.tag.clone(),
         flags: filters.flag.clone(),
         since,
