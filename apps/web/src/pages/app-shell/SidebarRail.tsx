@@ -12,6 +12,7 @@ import {
   IconUsers,
 } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { useCategories, useShareInvites } from '@/hooks'
 import { asStringList, CategoryIcon, isCategoryIconKey } from '@/lib'
 import type { Category } from '@/schemas'
@@ -81,6 +82,7 @@ function RailLink({
  * folder tree and group headings stay on the expanded sidebar.
  */
 export function SidebarRail({ pathname, search, vaultUnlocked, isAdmin }: Props): ReactElement {
+  const { t } = useTranslation('nav')
   const closeNav = useShellUi((s) => s.closeNav)
   const invites = useShareInvites()
   const pendingInvites = (invites.data?.invites ?? []).filter((i) => !i.rejected_at).length
@@ -99,21 +101,21 @@ export function SidebarRail({ pathname, search, vaultUnlocked, isAdmin }: Props)
       <AppShell.Section grow component={ScrollArea} py="md" className={classes.rail}>
         <Stack gap={4} align="center">
           <RailLink
-            label="Dashboard"
+            label={t('dashboard')}
             to="/"
             icon={<IconLayoutDashboard {...iconProps} />}
             active={pathname === '/'}
             onClick={closeNav}
           />
           <RailLink
-            label="Library"
+            label={t('library')}
             to="/library"
             icon={<IconBooks {...iconProps} />}
             active={!!plainLibrary}
             onClick={closeNav}
           />
           <RailLink
-            label="Shared"
+            label={t('shared')}
             to="/shared"
             icon={<IconUsers {...iconProps} />}
             active={pathname === '/shared'}
@@ -121,7 +123,7 @@ export function SidebarRail({ pathname, search, vaultUnlocked, isAdmin }: Props)
             indicator={pendingInvites > 0}
           />
           <RailLink
-            label="Categories"
+            label={t('categories')}
             to="/categories"
             icon={<IconFolders {...iconProps} />}
             active={pathname === '/categories'}
@@ -129,7 +131,7 @@ export function SidebarRail({ pathname, search, vaultUnlocked, isAdmin }: Props)
           />
           {vaultUnlocked ? (
             <RailLink
-              label="Vaults"
+              label={t('vaults')}
               to="/vaults"
               icon={<IconLock {...iconProps} />}
               active={pathname === '/vaults' || pathname.startsWith('/vaults/')}
@@ -154,14 +156,14 @@ export function SidebarRail({ pathname, search, vaultUnlocked, isAdmin }: Props)
       <AppShell.Section py="sm" className={`${classes.footer} ${classes.rail}`}>
         <Stack gap={4} align="center">
           <RailLink
-            label="Deleted items"
+            label={t('deletedItems')}
             to="/trash"
             icon={<IconTrash {...iconProps} />}
             active={pathname === '/trash'}
             onClick={closeNav}
           />
           <RailLink
-            label="Config options"
+            label={t('configOptions')}
             to="/settings"
             icon={<IconSettings {...iconProps} />}
             active={pathname === '/settings'}
@@ -169,7 +171,7 @@ export function SidebarRail({ pathname, search, vaultUnlocked, isAdmin }: Props)
           />
           {isAdmin ? (
             <RailLink
-              label="Admin"
+              label={t('admin')}
               to="/admin"
               icon={<IconShield {...iconProps} />}
               active={pathname === '/admin'}

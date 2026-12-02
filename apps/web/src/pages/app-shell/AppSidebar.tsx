@@ -17,6 +17,7 @@ import {
   IconUsers,
 } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { usePrefetchActivity, usePrefetchBrokenLinks, useShareInvites } from '@/hooks'
 import { asStringList, type FlagKey } from '@/lib'
 import { useShellUi } from '@/stores'
@@ -31,10 +32,10 @@ import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 
 const iconProps = { size: 18, stroke: 1.5 } as const
 
-const QUICK_VIEWS: { flag: FlagKey; label: string; Icon: typeof IconStar }[] = [
-  { flag: 'unread', label: 'Reading list', Icon: IconBookmark },
-  { flag: 'favorite', label: 'Favorites', Icon: IconStar },
-  { flag: 'pinned', label: 'Pinned', Icon: IconPin },
+const QUICK_VIEWS: { flag: FlagKey; labelKey: 'readingList' | 'favorites' | 'pinned'; Icon: typeof IconStar }[] = [
+  { flag: 'unread', labelKey: 'readingList', Icon: IconBookmark },
+  { flag: 'favorite', labelKey: 'favorites', Icon: IconStar },
+  { flag: 'pinned', labelKey: 'pinned', Icon: IconPin },
 ]
 
 type Props = {
@@ -60,6 +61,7 @@ function Group({ label, children }: { label: string; children: ReactNode }): Rea
  * any choice closes it again.
  */
 export function AppSidebar({ pathname, search, vaultUnlocked, isAdmin }: Props): ReactElement {
+  const { t } = useTranslation('nav')
   const closeNav = useShellUi((s) => s.closeNav)
   const iconRail = useIconRail()
   const prefetchBroken = usePrefetchBrokenLinks()
@@ -85,7 +87,7 @@ export function AppSidebar({ pathname, search, vaultUnlocked, isAdmin }: Props):
             component={Link}
             activeOptions={EXACT}
             to="/"
-            label="Dashboard"
+            label={t('dashboard')}
             leftSection={<IconLayoutDashboard {...iconProps} />}
             active={pathname === '/'}
             onClick={closeNav}
@@ -94,7 +96,7 @@ export function AppSidebar({ pathname, search, vaultUnlocked, isAdmin }: Props):
             component={Link}
             activeOptions={EXACT}
             to="/library"
-            label="Library"
+            label={t('library')}
             leftSection={<IconBooks {...iconProps} />}
             active={plainLibrary}
             onClick={closeNav}
@@ -103,11 +105,11 @@ export function AppSidebar({ pathname, search, vaultUnlocked, isAdmin }: Props):
             component={Link}
             activeOptions={EXACT}
             to="/shared"
-            label="Shared"
+            label={t('shared')}
             leftSection={<IconUsers {...iconProps} />}
             rightSection={
               pendingInvites > 0 ? (
-                <Badge size="sm" circle aria-label={`${pendingInvites} invites waiting`}>
+                <Badge size="sm" circle aria-label={t('invitesWaiting', { count: pendingInvites })}>
                   {pendingInvites}
                 </Badge>
               ) : null
@@ -119,7 +121,7 @@ export function AppSidebar({ pathname, search, vaultUnlocked, isAdmin }: Props):
             component={Link}
             activeOptions={EXACT}
             to="/categories"
-            label="Categories"
+            label={t('categories')}
             leftSection={<IconFolders {...iconProps} />}
             active={pathname === '/categories'}
             onClick={closeNav}
@@ -129,7 +131,7 @@ export function AppSidebar({ pathname, search, vaultUnlocked, isAdmin }: Props):
               component={Link}
               activeOptions={EXACT}
               to="/vaults"
-              label="Vaults"
+              label={t('vaults')}
               leftSection={<IconLock {...iconProps} />}
               active={pathname === '/vaults' || pathname.startsWith('/vaults/')}
               onClick={closeNav}
@@ -137,12 +139,12 @@ export function AppSidebar({ pathname, search, vaultUnlocked, isAdmin }: Props):
           ) : null}
         </Stack>
 
-        <Group label="Quick views">
-          {QUICK_VIEWS.map(({ flag, label, Icon }) => (
+        <Group label={t('quickViews')}>
+          {QUICK_VIEWS.map(({ flag, labelKey, Icon }) => (
             <NavLink
               key={flag}
               renderRoot={(props) => <Link {...props} to="/library" search={{ flag }} activeOptions={EXACT} />}
-              label={label}
+              label={t(labelKey)}
               leftSection={<Icon {...iconProps} />}
               active={flags.length === 1 && flags[0] === flag}
               onClick={closeNav}
@@ -154,12 +156,12 @@ export function AppSidebar({ pathname, search, vaultUnlocked, isAdmin }: Props):
 
         <SidebarSavedSearches onNavigate={closeNav} />
 
-        <Group label="Library health">
+        <Group label={t('libraryHealth')}>
           <NavLink
             component={Link}
             activeOptions={EXACT}
             to="/broken-links"
-            label="Broken links"
+            label={t('brokenLinks')}
             leftSection={<IconLinkOff {...iconProps} />}
             active={pathname === '/broken-links'}
             onClick={closeNav}
@@ -170,7 +172,7 @@ export function AppSidebar({ pathname, search, vaultUnlocked, isAdmin }: Props):
             component={Link}
             activeOptions={EXACT}
             to="/duplicates"
-            label="Duplicates"
+            label={t('duplicates')}
             leftSection={<IconCopy {...iconProps} />}
             active={pathname === '/duplicates'}
             onClick={closeNav}
@@ -179,7 +181,7 @@ export function AppSidebar({ pathname, search, vaultUnlocked, isAdmin }: Props):
             component={Link}
             activeOptions={EXACT}
             to="/history"
-            label="History"
+            label={t('history')}
             leftSection={<IconHistory {...iconProps} />}
             active={pathname === '/history'}
             onClick={closeNav}
@@ -195,7 +197,7 @@ export function AppSidebar({ pathname, search, vaultUnlocked, isAdmin }: Props):
             component={Link}
             activeOptions={EXACT}
             to="/trash"
-            label="Deleted items"
+            label={t('deletedItems')}
             leftSection={<IconTrash {...iconProps} />}
             active={pathname === '/trash'}
             onClick={closeNav}
@@ -204,7 +206,7 @@ export function AppSidebar({ pathname, search, vaultUnlocked, isAdmin }: Props):
             component={Link}
             activeOptions={EXACT}
             to="/settings"
-            label="Config options"
+            label={t('configOptions')}
             leftSection={<IconSettings {...iconProps} />}
             active={pathname === '/settings'}
             onClick={closeNav}
@@ -214,7 +216,7 @@ export function AppSidebar({ pathname, search, vaultUnlocked, isAdmin }: Props):
               component={Link}
               activeOptions={EXACT}
               to="/admin"
-              label="Admin"
+              label={t('admin')}
               leftSection={<IconShield {...iconProps} />}
               active={pathname === '/admin'}
               onClick={closeNav}

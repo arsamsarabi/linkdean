@@ -355,7 +355,18 @@ TypeScript is not sufficient for external data.
 
 ---
 
-## 13. Styling
+## 13. Internationalization (i18n)
+
+Phase A is i18n-ready (wrap strings); Phase B ships locale packs. Stack: `i18next` + `react-i18next`.
+
+- Catalog: `src/i18n/locales/en.ts` (`auth` and `nav` namespaces so far). Init lives in `src/i18n/index.ts` (imported from `main.tsx` and Vitest setup).
+- In components: `const { t } = useTranslation('auth' | 'nav')`, then `t('key')` / `t('key', { name })` for interpolation. Do not hardcode user-facing copy in wrapped surfaces.
+- Adding a string: add the key to the `en` catalog under the right namespace, then call `t('…')` in the UI. New locales (Phase B): add `locales/<lng>.ts` and register under `resources` in `src/i18n/index.ts`.
+- Brand name `Linkdean` stays untranslated.
+
+---
+
+## 14. Styling
 
 ### Rules
 
@@ -371,7 +382,7 @@ TypeScript is not sufficient for external data.
 
 ---
 
-## 14. JavaScript to TypeScript migration
+## 15. JavaScript to TypeScript migration
 
 When modifying JS files:
 
@@ -385,7 +396,7 @@ When modifying JS files:
 
 ---
 
-## 15. Code reviews
+## 16. Code reviews
 
 ### Requirements for PRs
 
@@ -403,7 +414,7 @@ When modifying JS files:
 
 ---
 
-## 16. Documentation
+## 17. Documentation
 
 ### Rules
 
@@ -414,7 +425,7 @@ When modifying JS files:
 
 ---
 
-## 17. Developer experience
+## 18. Developer experience
 
 - **Format:** Prettier (`.prettierrc`) — includes import sorting via `@ianvs/prettier-plugin-sort-imports`
 - **Lint:** Oxlint (`.oxlintrc.json`) — correctness only; `style` category off so it does not fight Prettier
@@ -425,7 +436,7 @@ When modifying JS files:
 
 ---
 
-## 18. Observability
+## 19. Observability
 
 ### Rules
 
@@ -435,7 +446,7 @@ When modifying JS files:
 
 ---
 
-## 19. Working with existing code
+## 20. Working with existing code
 
 - Follow existing patterns unless they are clearly flawed
 - If flawed:
@@ -444,7 +455,7 @@ When modifying JS files:
 
 ---
 
-## 20. Definition of done
+## 21. Definition of done
 
 A task is complete only when:
 

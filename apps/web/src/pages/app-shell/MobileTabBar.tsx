@@ -2,6 +2,7 @@ import { type ReactElement } from 'react'
 import { Group, Text, UnstyledButton } from '@mantine/core'
 import { IconBookmarkPlus, IconBooks, IconLayoutDashboard, IconSearch, IconUser } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { buildLibrarySearch } from '@/lib'
 import { useShellUi } from '@/stores'
 import classes from './AppShell.module.css'
@@ -28,23 +29,24 @@ function Tab({ label, icon, active }: { label: string; icon: ReactElement; activ
 
 /** Phone navigation: the five things done most, under the thumb. The sidebar has the rest. */
 export function MobileTabBar({ pathname, folder }: Props): ReactElement {
+  const { t } = useTranslation('nav')
   const openPalette = useShellUi((s) => s.openPalette)
   const onLibrary = pathname.startsWith('/library')
   return (
-    <Group component="nav" aria-label="Tabs" h="100%" grow gap={0} className={classes.tabBar}>
+    <Group component="nav" aria-label={t('tabs.ariaLabel')} h="100%" grow gap={0} className={classes.tabBar}>
       <UnstyledButton
         renderRoot={(props) => <Link {...props} to="/" activeOptions={EXACT} />}
         className={classes.tab}
         data-active={pathname === '/' || undefined}
       >
-        <Tab label="Home" icon={<IconLayoutDashboard {...iconProps} />} active={pathname === '/'} />
+        <Tab label={t('tabs.home')} icon={<IconLayoutDashboard {...iconProps} />} active={pathname === '/'} />
       </UnstyledButton>
       <UnstyledButton
         renderRoot={(props) => <Link {...props} to="/library" activeOptions={EXACT} />}
         className={classes.tab}
         data-active={onLibrary || undefined}
       >
-        <Tab label="Library" icon={<IconBooks {...iconProps} />} active={onLibrary} />
+        <Tab label={t('tabs.library')} icon={<IconBooks {...iconProps} />} active={onLibrary} />
       </UnstyledButton>
       <UnstyledButton
         renderRoot={(props) => (
@@ -52,17 +54,17 @@ export function MobileTabBar({ pathname, folder }: Props): ReactElement {
         )}
         className={`${classes.tab} ${classes.tabAdd}`}
       >
-        <Tab label="Add" icon={<IconBookmarkPlus {...iconProps} />} />
+        <Tab label={t('tabs.add')} icon={<IconBookmarkPlus {...iconProps} />} />
       </UnstyledButton>
       <UnstyledButton className={classes.tab} onClick={openPalette}>
-        <Tab label="Search" icon={<IconSearch {...iconProps} />} />
+        <Tab label={t('tabs.search')} icon={<IconSearch {...iconProps} />} />
       </UnstyledButton>
       <UnstyledButton
         renderRoot={(props) => <Link {...props} to="/profile" activeOptions={EXACT} />}
         className={classes.tab}
         data-active={pathname === '/profile' || undefined}
       >
-        <Tab label="Me" icon={<IconUser {...iconProps} />} active={pathname === '/profile'} />
+        <Tab label={t('tabs.me')} icon={<IconUser {...iconProps} />} active={pathname === '/profile'} />
       </UnstyledButton>
     </Group>
   )
