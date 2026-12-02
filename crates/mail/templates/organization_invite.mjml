@@ -1,0 +1,15 @@
+{% extends "layout.mjml" %}
+{% block title %}{{ inviter }} invited you to {{ organization }}{% endblock %}
+{% block preview %}{{ inviter }} invited you to join {{ organization }} on Linkdean as {{ role }}.{% endblock %}
+{% block content %}
+{% from "macros.mjml" import action %}
+<mj-section>
+  <mj-column>
+    <mj-text font-size="20px" font-weight="700">{{ inviter }} invited you to {{ organization }}</mj-text>
+    <mj-text>{{ inviter }} invited you to join {{ organization }} on Linkdean as {{ role }}.</mj-text>
+    <mj-text>Sign in (or register with {{ email }}) and open your organization invites to accept.</mj-text>
+    {{ action(url, "Open Linkdean") }}
+  </mj-column>
+</mj-section>
+{% endblock %}
+{% block why %}You got this email because someone invited this address to an organization on {{ site.instance }}.{% endblock %}

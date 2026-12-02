@@ -1,6 +1,7 @@
 use crate::auth::AuthUser;
 use crate::domain_verification;
 use crate::error::ApiResult;
+use crate::mail::enqueue;
 use crate::state::AppState;
 use axum::extract::{Path, Query, State};
 use axum::http::{header, StatusCode};
@@ -18,7 +19,7 @@ use linkdean_core::{
     PatchOrganizationDomain, PatchOrganizationInviteLinks, PatchOrganizationMember, TeamView,
     UpsertOrganizationSso,
 };
-use linkdean_db::{self as db, NewOutboxEmail};
+use linkdean_db as db;
 use serde_json::{json, Value};
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
@@ -301,33 +302,30 @@ async fn create_invite(
     Json(req): Json<CreateOrganizationInvite>,
 ) -> ApiResult<Json<OrganizationInviteView>> {
     let (view, _notifiable) = db::create_organization_invite(&state.pool, &user, id, req).await?;
-    // Known issue: no branded HTML template yet; plain outbox when mail is configured.
-    // Upgrade: share-invite-style template + claim token when A5 UI ships.
-    if state.mail.is_some() {
-        let inviter = user
-            .display_name
-            .clone()
-            .unwrap_or_else(|| user.email.clone());
-        let subject = format!("{inviter} invited you to {}", view.organization_name);
-        let text = format!(
-            "{inviter} invited you to join {org} on Linkdean as {role}.\n\nSign in (or register with {email}) and open your organization invites to accept.\n",
-            org = view.organization_name,
-            role = view.role.as_str(),
-            email = view.invitee_email,
+    let inviter = user
+        .display_name
+        .clone()
+        .unwrap_or_else(|| user.email.clone());
+    let app_url = state.cfg.app_url.trim_end_matches('/');
+    if let Err(e) = enqueue(
+        &state,
+        &view.invitee_email,
+        "organization_invite",
+        &json!({
+            "inviter": inviter,
+            "organization": view.organization_name,
+            "role": view.role.as_str(),
+            "email": view.invitee_email,
+            "url": app_url,
+        }),
+    )
+    .await
+    {
+        tracing::warn!(
+            invite_id = %view.id,
+            error = %e,
+            "organization invite email failed"
         );
-        let html = format!("<p>{}</p>", text.replace('\n', "<br/>"));
-        let _ = db::enqueue_email(
-            &state.pool,
-            &NewOutboxEmail {
-                recipient: view.invitee_email.clone(),
-                template: "organization_invite".into(),
-                subject,
-                html,
-                text,
-                list_unsubscribe: None,
-            },
-        )
-        .await;
     }
     Ok(Json(view))
 }
@@ -981,27 +979,21 @@ async fn soft_delete_org(
     Json(body): Json<ConfirmOrganizationName>,
 ) -> ApiResult<Json<Value>> {
     let owners = db::soft_delete_organization(&state.pool, user.id, id, &body.confirm_name).await?;
-    // Known issue: plain outbox only; branded org-deletion template later.
-    if state.mail.is_some() {
-        let name = body.confirm_name.trim();
-        let subject = format!("{name} is scheduled for deletion");
-        let text = format!(
-            "The organization \"{name}\" was marked for deletion. Owners can restore it within 30 days from organization settings.\n",
-        );
-        let html = format!("<p>{}</p>", text.replace('\n', "<br/>"));
-        for email in owners {
-            let _ = db::enqueue_email(
-                &state.pool,
-                &NewOutboxEmail {
-                    recipient: email,
-                    template: "organization_deleted".into(),
-                    subject: subject.clone(),
-                    html: html.clone(),
-                    text: text.clone(),
-                    list_unsubscribe: None,
-                },
-            )
-            .await;
+    let organization = body.confirm_name.trim();
+    let app_url = state.cfg.app_url.trim_end_matches('/');
+    let url = format!("{app_url}/organizations/{id}");
+    let data = json!({
+        "organization": organization,
+        "url": url,
+    });
+    for email in owners {
+        if let Err(e) = enqueue(&state, &email, "organization_deleted", &data).await {
+            tracing::warn!(
+                organization_id = %id,
+                recipient = %email,
+                error = %e,
+                "organization deletion email failed"
+            );
         }
     }
     Ok(Json(json!({ "ok": true })))
