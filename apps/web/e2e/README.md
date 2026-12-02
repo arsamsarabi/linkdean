@@ -60,6 +60,7 @@ From `apps/web`:
 pnpm exec playwright test --list              # collection only; no stack
 pnpm exec playwright test --grep @smoke       # P0 smoke (setup + chromium)
 pnpm test:e2e -- --grep @smoke                # same via package script
+pnpm test:e2e:smoke                           # setup + smoke project only (@smoke grep)
 ```
 
 Playwright starts Vite itself (`webServer` on `:5199`, `--host 127.0.0.1`) and reuses one

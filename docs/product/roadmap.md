@@ -62,5 +62,5 @@ Open defects are not listed here. They are `Known issue:` comments at the code t
 
 Not ranked against product features. Raise coverage as we go; every fix and feature already ships with tests. Playwright `@smoke` and most `@p1` already run on the throwaway stack in PR CI; remaining journey stubs stay in `apps/web/e2e/`:
 
-- **P2** as feasible: archive viewer, admin screenshots and search reindex, public list report, passkey and SSO edges, plus the other skipped `@p2` stubs.
-- Optional: a Playwright project that greps only `@smoke` for faster local runs.
+- **P2** as feasible: admin screenshots and search reindex, passkey and SSO edges, plus the other skipped `@p2` stubs. Shipped so far: archive viewer journeys (ARC-02–04), public list Report (PUB-04), search hide-deleted (SRCH-08), peek (LIB-16), history page (TRASH-07).
+- Local `@smoke` project: `pnpm test:e2e:smoke` (`--project=smoke`).

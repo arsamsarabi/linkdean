@@ -39,6 +39,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: 'e2e/.auth/user.json' },
       dependencies: ['setup'],
     },
+    // Faster local runs: only @smoke (same filter CI uses). `pnpm test:e2e:smoke`.
+    {
+      name: 'smoke',
+      testIgnore: 'auth.setup.ts',
+      grep: /@smoke/,
+      use: { ...devices['Desktop Chrome'], storageState: 'e2e/.auth/user.json' },
+      dependencies: ['setup'],
+    },
   ],
   webServer: {
     command: `API_PROXY_TARGET=${apiProxy} pnpm dev --host 127.0.0.1 --port ${webPort} --strictPort`,

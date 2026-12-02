@@ -267,3 +267,13 @@ export async function rejectShareInvite(request: APIRequestContext, inviteId: st
     request.post(`/api/share-invites/${inviteId}/reject`, { headers: CLIENT_HEADER })
   )
 }
+
+/** Enables a public list link for a category; returns the public slug. */
+export async function enableCategoryPublicLink(request: APIRequestContext, categoryId: string): Promise<string> {
+  const res = await call('POST /api/categories/:id/public-link', () =>
+    request.post(`/api/categories/${categoryId}/public-link`, { headers: CLIENT_HEADER })
+  )
+  const body = (await res.json()) as { enabled: boolean; slug?: string | null }
+  if (!body.enabled || !body.slug) throw new Error('enableCategoryPublicLink: response missing slug')
+  return body.slug
+}
