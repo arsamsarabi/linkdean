@@ -7612,6 +7612,18 @@
     "/bookmarks/folder-counts": {
       "get": {
         "operationId": "bookmarks_folder_counts",
+        "parameters": [
+          {
+            "description": "When set, count this team space instead of the personal library.",
+            "in": "query",
+            "name": "team_id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
