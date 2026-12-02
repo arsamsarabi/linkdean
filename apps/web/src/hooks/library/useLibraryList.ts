@@ -18,7 +18,7 @@ import {
   type LibraryListItem,
   type SinceFilter,
 } from '@/services'
-import { useUi } from '@/stores'
+import { useShellUi, useUi } from '@/stores'
 import type { LibraryScope } from './types'
 import { useLibraryBookmarksInfinite, type LibraryPageFilter } from './useLibraryBookmarksInfinite'
 
@@ -57,6 +57,8 @@ export function useLibraryList({
   filterActive,
 }: Input) {
   const vaultUnlocked = useUi((s) => s.vaultUnlocked)
+  const workspace = useShellUi((s) => s.workspace)
+  const teamId = workspace.kind === 'organization' ? workspace.teamId : null
   const inVaults = scope === 'vault'
   const includeVault = inVaults || (vaultUnlocked && showVaultInLibrary)
   const catsQuery = useCategories(undefined, includeVault)
@@ -74,6 +76,7 @@ export function useLibraryList({
   const filter = useMemo(
     (): LibraryPageFilter => ({
       folder,
+      team_id: teamId,
       sort,
       tag: filterTags,
       flag: filterFlags,
@@ -81,7 +84,7 @@ export function useLibraryList({
       include_vault: includeVault,
       vault_only: inVaults || vaultOnly,
     }),
-    [folder, sort, filterTags, filterFlags, sinceIso, includeVault, inVaults, vaultOnly]
+    [folder, teamId, sort, filterTags, filterFlags, sinceIso, includeVault, inVaults, vaultOnly]
   )
   // Meilisearch holds no vault content, so only the Vaults page searches the paged list.
   const infinite = useLibraryBookmarksInfinite(filter, !searching || inVaults)

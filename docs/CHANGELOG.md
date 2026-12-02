@@ -38,6 +38,10 @@ Every release cuts a section: on release, rename `[Unreleased]` to the new versi
 - **Archiving off hides write actions**: when an admin turns archiving off, Archive…, bulk Archive and related settings are hidden; Open and Download for existing copies stay.
 - **Markdown from archives**: download a readable Markdown version of an HTML archive (headings and paragraphs) from the drawer or the archive viewer. Vault copies work while unlocked; nothing new is stored.
 
+### Fixed
+
+- **Team-space library list:** the web client passes `team_id` on bookmark pages/ids and tag names for the active organization team, so switching workspace shows that team's bookmarks instead of the personal library.
+
 ## [0.0.13] - 2026-11-18
 
 ### Breaking

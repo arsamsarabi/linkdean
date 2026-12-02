@@ -800,6 +800,8 @@ async fn url_hashes(
     })))
 }
 
+// Known issue: folder counts are personal-only; Explorer tiles in a team workspace still
+// reflect the personal library. Pass `?team_id=` through here and `folder_bookmark_counts`.
 /// Live bookmarks per folder and in Unsorted, for Explorer's folder tiles.
 #[utoipa::path(
     get,

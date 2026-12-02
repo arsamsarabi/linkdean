@@ -221,6 +221,8 @@ import { req } from './client'
 /** Filters shared by `/bookmarks` and `/bookmarks/ids`. `folder`: category uuid, `uncategorized`, or omit for all. */
 export type BookmarksListParams = {
   folder?: string | null
+  /** Team-space root list when `folder` is unset (matches `GET /bookmarks?team_id=`). */
+  team_id?: string | null
   limit?: number
   cursor?: string | null
   sort?: SortKey
@@ -234,6 +236,7 @@ export type BookmarksListParams = {
 function bookmarksQuery(p: BookmarksListParams): URLSearchParams {
   const q = new URLSearchParams()
   if (p.folder) q.set('folder', p.folder)
+  if (p.team_id) q.set('team_id', p.team_id)
   if (p.limit) q.set('limit', String(p.limit))
   if (p.cursor) q.set('cursor', p.cursor)
   if (p.sort) q.set('sort', p.sort)
@@ -969,7 +972,12 @@ export const api = {
     return out
   },
 
-  tags: async (): Promise<string[]> => (await req('/tags', {}, tagNamesSchema)).map((t) => t.name),
+  tags: async (team_id?: string | null): Promise<string[]> => {
+    const q = new URLSearchParams()
+    if (team_id) q.set('team_id', team_id)
+    const path = q.size ? `/tags?${q}` : '/tags'
+    return (await req(path, {}, tagNamesSchema)).map((t) => t.name)
+  },
 
   createBookmark: (body: {
     url: string
