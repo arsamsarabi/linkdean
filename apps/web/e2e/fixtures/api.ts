@@ -267,4 +267,3 @@ export async function rejectShareInvite(request: APIRequestContext, inviteId: st
     request.post(`/api/share-invites/${inviteId}/reject`, { headers: CLIENT_HEADER })
   )
 }
-

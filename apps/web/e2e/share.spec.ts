@@ -33,9 +33,7 @@ test.describe('Share', () => {
       try {
         await inviteeUi.getByRole('button', { name: /^Notifications/ }).click()
         await expect(inviteeUi.getByRole('dialog', { name: 'Notifications' })).toBeVisible()
-        await expect(
-          inviteeUi.getByText(new RegExp(`invited you to folder “${folder}” \\(read-only\\)`))
-        ).toBeVisible()
+        await expect(inviteeUi.getByText(new RegExp(`invited you to folder “${folder}” \\(read-only\\)`))).toBeVisible()
         await expect(inviteeUi.getByRole('button', { name: 'Accept' })).toBeVisible()
         await expect(inviteeUi.getByRole('button', { name: 'Decline' })).toBeVisible()
       } finally {
@@ -65,9 +63,7 @@ test.describe('Share', () => {
       try {
         await inviteeUi.goto('/shared')
         await expect(inviteeUi.getByRole('heading', { name: 'Waiting for you' })).toBeVisible()
-        await expect(
-          inviteeUi.getByText(new RegExp(`invited you to folder “${folder}” \\(read-only\\)`))
-        ).toBeVisible()
+        await expect(inviteeUi.getByText(new RegExp(`invited you to folder “${folder}” \\(read-only\\)`))).toBeVisible()
         await inviteeUi.getByRole('button', { name: 'Accept' }).click()
         await expect(inviteeUi.getByText('Invite accepted')).toBeVisible()
 
@@ -196,14 +192,10 @@ test.describe('Share', () => {
       const { page: inviteeUi, close } = await inviteePage(browser, invitee.email, { baseURL })
       try {
         await inviteeUi.goto('/shared')
-        await expect(
-          inviteeUi.getByText(new RegExp(`invited you to folder “${folder}” \\(read-only\\)`))
-        ).toBeVisible()
+        await expect(inviteeUi.getByText(new RegExp(`invited you to folder “${folder}” \\(read-only\\)`))).toBeVisible()
         await inviteeUi.getByRole('button', { name: 'Decline' }).click()
         await expect(inviteeUi.getByText('Invite declined')).toBeVisible()
-        await expect(
-          inviteeUi.getByText(new RegExp(`invited you to folder “${folder}”`))
-        ).toHaveCount(0)
+        await expect(inviteeUi.getByText(new RegExp(`invited you to folder “${folder}”`))).toHaveCount(0)
         await expect(inviteeUi.getByRole('link', { name: folder })).toHaveCount(0)
 
         await inviteeUi.goto('/library')
