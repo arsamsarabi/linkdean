@@ -392,8 +392,7 @@ mod tests {
             "{}",
             r.text
         );
-        let url =
-            "https://links.example.com/organizations/00000000-0000-0000-0000-000000000001";
+        let url = "https://links.example.com/organizations/00000000-0000-0000-0000-000000000001";
         assert!(r.html.contains(&format!(r#"href="{url}""#)));
         assert!(r.html.contains("Open organization settings"));
     }
