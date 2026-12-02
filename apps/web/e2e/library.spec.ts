@@ -37,7 +37,8 @@ test.describe('Library', () => {
 
     await expect(add).toBeDisabled() // empty URL
     await drawer.getByLabel('URL').fill('not a url')
-    await drawer.getByLabel('URL').blur()
+    // Tab away — Playwright locator.blur() does not reliably fire React/Mantine onBlur.
+    await drawer.getByLabel('URL').press('Tab')
     await expect(drawer.getByText(/Enter a valid web address/i)).toBeVisible()
     await expect(add).toBeDisabled()
   })
