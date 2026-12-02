@@ -100,6 +100,10 @@ export function draftHeadsToVault(draft: BookmarkDraft, categories: Category[], 
 
 /** True when `url` is an http(s) address with a host, so the server can be asked to fetch it. */
 export function isFetchableUrl(url: string): boolean {
+  // Chromium's URL parser percent-encodes spaces in the host (`https://not a url` →
+  // hostname `not%20a%20url`); Node throws. Reject whitespace so typed junk stays invalid
+  // in both, and Add / Import do not treat it as fetchable.
+  if (/\s/.test(url)) return false
   try {
     const u = new URL(url)
     return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.length > 0
