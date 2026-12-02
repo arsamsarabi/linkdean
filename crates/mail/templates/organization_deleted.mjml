@@ -1,0 +1,14 @@
+{% extends "layout.mjml" %}
+{% block title %}{{ organization }} is scheduled for deletion{% endblock %}
+{% block preview %}The organization “{{ organization }}” was marked for deletion. Owners can restore it within 30 days.{% endblock %}
+{% block content %}
+{% from "macros.mjml" import action %}
+<mj-section>
+  <mj-column>
+    <mj-text font-size="20px" font-weight="700">{{ organization }} is scheduled for deletion</mj-text>
+    <mj-text>The organization “{{ organization }}” was marked for deletion. Owners can restore it within 30 days from organization settings.</mj-text>
+    {{ action(url, "Open organization settings") }}
+  </mj-column>
+</mj-section>
+{% endblock %}
+{% block why %}You got this email because you are an owner of this organization on {{ site.instance }}.{% endblock %}

@@ -40,6 +40,8 @@ const TEMPLATES: &[Template] = &[
     template!("passkey_added"),
     template!("share_invite"),
     template!("share_invite_pending"),
+    template!("organization_invite"),
+    template!("organization_deleted"),
     template!("notification"),
     template!("notification_digest"),
     template!("account_deletion_scheduled"),
@@ -351,6 +353,48 @@ mod tests {
         assert!(r.html.contains(&format!(r#"href="{url}""#)));
         assert!(r.text.contains(url));
         assert!(r.html.contains("Accept the invite"));
+    }
+
+    #[test]
+    fn organization_invite_names_the_org_and_role() {
+        let r = render(
+            "organization_invite",
+            &sample("organization_invite").unwrap(),
+            &site(),
+        )
+        .unwrap();
+        assert_eq!(r.subject, "Ada Lovelace invited you to Analytical Engines");
+        assert!(
+            r.text.contains(
+                "Ada Lovelace invited you to join Analytical Engines on Linkdean as member."
+            ),
+            "{}",
+            r.text
+        );
+        assert!(r.text.contains("grace@example.com"), "{}", r.text);
+        assert!(r.html.contains(r#"href="https://links.example.com""#));
+        assert!(r.html.contains("Open Linkdean"));
+    }
+
+    #[test]
+    fn organization_deleted_links_org_settings() {
+        let r = render(
+            "organization_deleted",
+            &sample("organization_deleted").unwrap(),
+            &site(),
+        )
+        .unwrap();
+        assert_eq!(r.subject, "Analytical Engines is scheduled for deletion");
+        assert!(
+            r.text.contains(
+                "The organization “Analytical Engines” was marked for deletion. Owners can restore it within 30 days from organization settings."
+            ),
+            "{}",
+            r.text
+        );
+        let url = "https://links.example.com/organizations/00000000-0000-0000-0000-000000000001";
+        assert!(r.html.contains(&format!(r#"href="{url}""#)));
+        assert!(r.html.contains("Open organization settings"));
     }
 
     #[test]
