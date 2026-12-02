@@ -36,9 +36,11 @@ test.describe('Library', () => {
     const add = drawer.getByRole('button', { name: 'Add bookmark' })
 
     await expect(add).toBeDisabled() // empty URL
-    await drawer.getByLabel('URL').fill('not a url')
-    // Tab away — Playwright locator.blur() does not reliably fire React/Mantine onBlur.
-    await drawer.getByLabel('URL').press('Tab')
+    const url = drawer.getByRole('textbox', { name: 'URL' })
+    await url.click()
+    await url.pressSequentially('not a url')
+    // Click away — locator.blur()/Tab is flaky with Mantine Drawer focus trap.
+    await drawer.getByRole('textbox', { name: 'Title' }).click()
     await expect(drawer.getByText(/Enter a valid web address/i)).toBeVisible()
     await expect(add).toBeDisabled()
   })
