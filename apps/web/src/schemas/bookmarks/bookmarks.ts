@@ -131,7 +131,7 @@ export const filingSuggestionsSchema = z.object({
   tags: z.array(z.object({ name: z.string(), count: z.number() })),
 })
 
-/** `GET /bookmarks/folder-counts`: live bookmarks per folder id, and in Unsorted. */
+/** `GET /bookmarks/folder-counts` (`?team_id=` for a team space): live bookmarks per folder id, and in Unsorted. */
 export const folderCountsSchema = z.object({
   folders: z.record(z.string(), z.number()),
   uncategorized: z.number(),

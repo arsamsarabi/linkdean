@@ -40,6 +40,7 @@ Every release cuts a section: on release, rename `[Unreleased]` to the new versi
 
 ### Fixed
 
+- **Team-space Explorer folder counts:** `GET /bookmarks/folder-counts?team_id=` counts team folders and Unsorted for Viewer+ members; the web client passes the active workspace team so Explorer tiles match the team library.
 - **Team-space library list:** the web client passes `team_id` on bookmark pages/ids and tag names for the active organization team, so switching workspace shows that team's bookmarks instead of the personal library.
 
 ## [0.0.13] - 2026-11-18

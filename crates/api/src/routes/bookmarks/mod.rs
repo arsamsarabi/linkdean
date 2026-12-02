@@ -800,14 +800,21 @@ async fn url_hashes(
     })))
 }
 
-// Known issue: folder counts are personal-only; Explorer tiles in a team workspace still
-// reflect the personal library. Pass `?team_id=` through here and `folder_bookmark_counts`.
+#[derive(Deserialize, utoipa::ToSchema, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct FolderCountsQuery {
+    /// When set, count this team space instead of the personal library.
+    #[serde(default)]
+    pub team_id: Option<Uuid>,
+}
+
 /// Live bookmarks per folder and in Unsorted, for Explorer's folder tiles.
 #[utoipa::path(
     get,
     operation_id = "bookmarks_folder_counts",
     path = "/bookmarks/folder-counts",
     tag = "bookmarks",
+    params(FolderCountsQuery),
     responses(
         (status = 200, description = "OK", body = db::FolderCounts),
         (status = "4XX", description = "Client error", body = crate::error::ErrorBody),
@@ -818,8 +825,9 @@ async fn url_hashes(
 async fn folder_counts(
     State(state): State<AppState>,
     AuthUser(user): AuthUser,
+    Query(q): Query<FolderCountsQuery>,
 ) -> ApiResult<Json<db::FolderCounts>> {
     Ok(Json(
-        db::folder_bookmark_counts(&state.pool, user.id).await?,
+        db::folder_bookmark_counts(&state.pool, user.id, q.team_id).await?,
     ))
 }
