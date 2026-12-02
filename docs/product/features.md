@@ -24,7 +24,7 @@ What Linkdean can do today. For planned work see [roadmap.md](./roadmap.md). For
 - **Move to vault** with no vault yet shows **You haven't set up a vault yet** and a **Set up vault** link to `/vaults`
 - Grid, compact list and explorer library views (preference persisted). The list shows each bookmark on one row: site icon, title, site and description, folders, badges and the same menu
 - Library list is keyset-paginated (infinite scroll); folder, tag, flag, created-within, vault-only, sort and paging all run in one database query per page, so scrolling costs the same in a large library, with a total match count
-- Explorer folder tiles show how many bookmarks are directly in each folder and in Unsorted, counted on the server
+- Explorer folder tiles show how many bookmarks are directly in each folder and in Unsorted, counted on the server (`GET /bookmarks/folder-counts`, with `?team_id=` in a team workspace)
 - Unsorted / uncategorized filter; the sidebar's Unsorted entry shows how many bookmarks wait there
 - **Filing queue** (`/file`, or **File one by one** on Unsorted): steps through Unsorted newest first, one card at a time, to pick folders (or create one), add tags, fix the title and mark it a favorite. **File** needs a folder; **Skip** leaves the bookmark for later; **Delete** moves it to Deleted items. Folders and tags already used on the same site are one-click suggestions. Keys on desktop: 1–5 pick a suggested folder, Enter files, S skips, D deletes; on phones swipe left to skip, right to file
 - Library filters: category, tag, created-within (7d/30d/90d/year), vault-only
@@ -118,7 +118,7 @@ What Linkdean can do today. For planned work see [roadmap.md](./roadmap.md). For
 - Roles: organization owner/admin/member/guest; team maintainer/editor/viewer. Org owners/admins act as maintainers on every team.
 - Email invites from **Organization settings → Members** (role + guest team); accept or decline in Notifications after a verified email; guests are team-scoped only.
 - Invite links (off by default): admins set role, expiry and optional use limit; join via `/org-join` after a verified email.
-- Team-space folders, bookmarks, tags and dashboards (`owner_user_id` XOR `team_id`); Library list and tag filter send `?team_id=` for the active workspace team; move personal → team (with ack); copy team → personal.
+- Team-space folders, bookmarks, tags and dashboards (`owner_user_id` XOR `team_id`); Library list, tag filter and Explorer folder counts send `?team_id=` for the active workspace team; move personal → team (with ack); copy team → personal.
 - Restricted folders: maintainer allowlist; org owners/admins always see; restrictions never widen access.
 - Team archive (read-only) and soft-delete (30-day restore); organization soft-delete with name confirmation and owner email notice.
 - Audit log for owners/admins in **Organization settings → Audit log**: filter by person, action and date; **Download CSV** (same filters). Append-only; 1-year retention prune.

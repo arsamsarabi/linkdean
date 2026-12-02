@@ -576,7 +576,7 @@ async fn folder_counts_cover_your_folders_shared_folders_and_unsorted() {
     )
     .await;
 
-    let counts = db::folder_bookmark_counts(&pool, me.id)
+    let counts = db::folder_bookmark_counts(&pool, me.id, None)
         .await
         .expect("counts");
     let of = |id: Uuid| counts.folders.get(&id).copied().unwrap_or(0);

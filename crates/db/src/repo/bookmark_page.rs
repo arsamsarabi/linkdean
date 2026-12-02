@@ -544,9 +544,18 @@ pub struct FolderCounts {
 }
 
 /// Counts for Explorer's folder tiles in two aggregate queries, without loading bookmarks.
-/// A folder counts the bookmarks the person would see in it: not deleted, and no one
-/// else's vault items. Unsorted leaves vault items out, as the list does.
-pub async fn folder_bookmark_counts(pool: &PgPool, user_id: Uuid) -> Result<FolderCounts> {
+/// Personal (`team_id` unset): a folder counts the bookmarks the person would see in it —
+/// not deleted, and no one else's vault items. Unsorted leaves vault items out, as the list does.
+/// Team (`team_id` set): same shape for that team space (Viewer+); restricted folders the
+/// caller cannot open are omitted, matching the team root list.
+pub async fn folder_bookmark_counts(
+    pool: &PgPool,
+    user_id: Uuid,
+    team_id: Option<Uuid>,
+) -> Result<FolderCounts> {
+    if let Some(team_id) = team_id {
+        return team_folder_bookmark_counts(pool, user_id, team_id).await;
+    }
     let shared: Vec<Uuid> = list_shared_categories(pool, user_id, true)
         .await?
         .into_iter()
@@ -594,6 +603,91 @@ pub async fn folder_bookmark_counts(pool: &PgPool, user_id: Uuid) -> Result<Fold
         "#,
     )
     .bind(user_id)
+    .fetch_one(pool)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?;
+    Ok(FolderCounts {
+        folders: rows.into_iter().collect(),
+        uncategorized,
+    })
+}
+
+async fn team_folder_bookmark_counts(
+    pool: &PgPool,
+    user_id: Uuid,
+    team_id: Uuid,
+) -> Result<FolderCounts> {
+    let role =
+        super::organizations::require_team_role(pool, user_id, team_id, TeamRole::Viewer).await?;
+    let visible: Vec<Uuid> = if role.at_least(TeamRole::Maintainer) {
+        sqlx::query_scalar(
+            r#"
+            SELECT id FROM categories
+            WHERE team_id = $1 AND deleted_at IS NULL
+            "#,
+        )
+        .bind(team_id)
+        .fetch_all(pool)
+        .await
+        .map_err(|e| Error::msg(e.to_string()))?
+    } else {
+        let rows: Vec<(Uuid,)> = sqlx::query_as(
+            r#"
+            SELECT id FROM categories
+            WHERE team_id = $1 AND deleted_at IS NULL
+            "#,
+        )
+        .bind(team_id)
+        .fetch_all(pool)
+        .await
+        .map_err(|e| Error::msg(e.to_string()))?;
+        let mut ids = Vec::with_capacity(rows.len());
+        for (id,) in rows {
+            if super::categories::user_passes_team_folder_restrictions(pool, user_id, id).await? {
+                ids.push(id);
+            }
+        }
+        ids
+    };
+    let rows: Vec<(Uuid, i64)> = sqlx::query_as(
+        r#"
+        WITH visible AS (
+            SELECT unnest($2::uuid[]) AS id
+        ),
+        placed AS (
+            SELECT b.id AS bookmark_id, b.category_id AS category_id
+            FROM bookmarks b
+            WHERE b.team_id = $1
+              AND b.category_id IS NOT NULL
+              AND b.deleted_at IS NULL
+            UNION
+            SELECT bc.bookmark_id, bc.category_id
+            FROM bookmark_categories bc
+            JOIN bookmarks b ON b.id = bc.bookmark_id
+            WHERE b.team_id = $1
+              AND b.deleted_at IS NULL
+        )
+        SELECT p.category_id, count(*)
+        FROM placed p
+        JOIN visible v ON v.id = p.category_id
+        GROUP BY p.category_id
+        "#,
+    )
+    .bind(team_id)
+    .bind(&visible)
+    .fetch_all(pool)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?;
+    let uncategorized: i64 = sqlx::query_scalar(
+        r#"
+        SELECT count(*) FROM bookmarks b
+        WHERE b.team_id = $1
+          AND b.deleted_at IS NULL
+          AND b.category_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM bookmark_categories bc WHERE bc.bookmark_id = b.id)
+        "#,
+    )
+    .bind(team_id)
     .fetch_one(pool)
     .await
     .map_err(|e| Error::msg(e.to_string()))?;

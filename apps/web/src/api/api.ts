@@ -952,7 +952,12 @@ export const api = {
     req(`/bookmarks/${id}/filing-suggestions`, {}, filingSuggestionsSchema),
 
   /** Live bookmarks per folder and in Unsorted, for Explorer's folder tiles. */
-  folderCounts: (): Promise<FolderCounts> => req('/bookmarks/folder-counts', {}, folderCountsSchema),
+  folderCounts: (team_id?: string | null): Promise<FolderCounts> => {
+    const q = new URLSearchParams()
+    if (team_id) q.set('team_id', team_id)
+    const path = q.size ? `/bookmarks/folder-counts?${q}` : '/bookmarks/folder-counts'
+    return req(path, {}, folderCountsSchema)
+  },
 
   /** Ids matching the same filters as `bookmarksPage` (server caps at 10k). */
   bookmarkIds: async (params: BookmarksListParams): Promise<string[]> =>

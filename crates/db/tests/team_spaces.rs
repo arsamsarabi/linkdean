@@ -462,3 +462,100 @@ async fn team_bookmark_list_by_team_id() {
         Err(Error::NotFound | Error::Forbidden)
     ));
 }
+
+#[tokio::test]
+async fn team_folder_counts_match_team_space() {
+    let Some(pool) = pool_or_skip().await else {
+        return;
+    };
+    let owner = user(&pool, "own").await;
+    let outsider = user(&pool, "out").await;
+    let (_, team_id) = org_with_general(&pool, &owner).await;
+    let folder = db::create_category(
+        &pool,
+        owner.id,
+        CreateCategory {
+            name: "Links".into(),
+            parent_id: None,
+            is_hidden: false,
+            vault_id: None,
+            icon: None,
+            team_id: Some(team_id),
+        },
+    )
+    .await
+    .expect("folder");
+    let empty = db::create_category(
+        &pool,
+        owner.id,
+        CreateCategory {
+            name: "Empty".into(),
+            parent_id: None,
+            is_hidden: false,
+            vault_id: None,
+            icon: None,
+            team_id: Some(team_id),
+        },
+    )
+    .await
+    .expect("empty");
+
+    db::create_bookmark(
+        &pool,
+        owner.id,
+        CreateBookmark {
+            url: "https://example.test/team-filed".into(),
+            title: Some("Filed".into()),
+            category_id: Some(folder.id),
+            team_id: Some(team_id),
+            ..Default::default()
+        },
+        &VaultKeyring::default(),
+    )
+    .await
+    .expect("filed");
+    db::create_bookmark(
+        &pool,
+        owner.id,
+        CreateBookmark {
+            url: "https://example.test/team-loose".into(),
+            title: Some("Loose".into()),
+            team_id: Some(team_id),
+            ..Default::default()
+        },
+        &VaultKeyring::default(),
+    )
+    .await
+    .expect("loose");
+    db::create_bookmark(
+        &pool,
+        owner.id,
+        CreateBookmark {
+            url: "https://example.test/personal".into(),
+            title: Some("Personal".into()),
+            ..Default::default()
+        },
+        &VaultKeyring::default(),
+    )
+    .await
+    .expect("personal");
+
+    let counts = db::folder_bookmark_counts(&pool, owner.id, Some(team_id))
+        .await
+        .expect("team counts");
+    let of = |id: Uuid| counts.folders.get(&id).copied().unwrap_or(0);
+    assert_eq!(of(folder.id), 1);
+    assert_eq!(of(empty.id), 0);
+    assert_eq!(counts.uncategorized, 1);
+
+    let personal = db::folder_bookmark_counts(&pool, owner.id, None)
+        .await
+        .expect("personal counts");
+    assert!(!personal.folders.contains_key(&folder.id));
+    assert_eq!(personal.uncategorized, 1);
+
+    assert!(matches!(
+        db::folder_bookmark_counts(&pool, outsider.id, Some(team_id)).await,
+        Err(Error::NotFound | Error::Forbidden)
+    ));
+}
