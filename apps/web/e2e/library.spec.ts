@@ -27,10 +27,7 @@ test.describe('Library', () => {
     await page.getByRole('link', { name: folder }).first().click()
     await expect(page.getByText(title)).toBeVisible()
   })
-  // Blocked on product: BookmarkDrawer has no on-blur URL validation, and POST /api/bookmarks accepts
-  // "https://not a url" (observed: toast "Saved"). Body below is the intended behaviour; flip to `test` once
-  // the drawer validates the URL.
-  test.fixme('LIB-02 @library @smoke: invalid URL blur error blocks Add — assert URL error shows on blur and Add stays disabled', async ({
+  test('LIB-02 @library @smoke: invalid URL blur error blocks Add — assert URL error shows on blur and Add stays disabled', async ({
     page,
   }) => {
     await page.goto('/library')
