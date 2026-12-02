@@ -17,6 +17,7 @@ import {
 import { notifications } from '@mantine/notifications'
 import { IconFingerprint, IconLogin, IconUserPlus } from '@tabler/icons-react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '@/api'
 import {
   LegalFooterLinks,
@@ -44,6 +45,7 @@ import motion from '@/styles/motion.module.css'
 const iconSm = { size: 16, stroke: 1.5 } as const
 
 export function LoginPage(): ReactElement {
+  const { t } = useTranslation('auth')
   const nav = useNavigate()
   useDropSignedOutCache()
   const [email, setEmail] = useState('')
@@ -82,7 +84,7 @@ export function LoginPage(): ReactElement {
     try {
       const res = await login.mutateAsync({ email, password })
       if (res.sso_connected) {
-        notifications.show({ message: 'Single sign-on connected' })
+        notifications.show({ message: t('ssoConnected') })
       }
       await goIn(res.user.onboarding_completed)
     } catch (e) {
@@ -99,8 +101,7 @@ export function LoginPage(): ReactElement {
       if (isPasskeyCancel(e)) return
       notifications.show({
         color: 'red',
-        message:
-          e instanceof ApiError && e.status === 401 ? 'That passkey did not work. Try another sign-in.' : String(e),
+        message: e instanceof ApiError && e.status === 401 ? t('passkeyFailed') : String(e),
       })
     }
   }
@@ -118,7 +119,7 @@ export function LoginPage(): ReactElement {
         })
       } else {
         notifications.show({
-          message: 'No company single sign-on for that email domain.',
+          message: t('noCompanySso'),
         })
       }
     } catch (e) {
@@ -142,7 +143,7 @@ export function LoginPage(): ReactElement {
         <QueryErrorAlert
           error={bootstrap.error}
           onRetry={() => void bootstrap.refetch()}
-          title="Failed to check bootstrap status"
+          title={t('bootstrapFailedTitle')}
         />
       </Stack>
     )
@@ -164,22 +165,22 @@ export function LoginPage(): ReactElement {
               Linkdean
             </Title>
           </Group>
-          <Text c="dimmed">Sign in to your bookmarks.</Text>
+          <Text c="dimmed">{t('tagline')}</Text>
         </Stack>
         <Paper p="xl" radius="md" withBorder>
           <Stack gap="md">
             {oidcError && !login.isError ? (
-              <Alert color="red" variant="light" title="Single sign-on failed">
+              <Alert color="red" variant="light" title={t('ssoFailedTitle')}>
                 {oidcError}
               </Alert>
             ) : null}
             {pendingLink.data && !login.isError ? (
               <Stack gap={4}>
                 <Alert color="violet" variant="light">
-                  An account already uses {pendingLink.data.email}. Sign in with its password to connect single sign-on.
+                  {t('pendingOidcLink', { email: pendingLink.data.email })}
                 </Alert>
                 <Text size="sm" c="dimmed">
-                  Don&apos;t know this account&apos;s password? Ask your admin.
+                  {t('pendingOidcLinkHint')}
                 </Text>
               </Stack>
             ) : null}
@@ -189,7 +190,7 @@ export function LoginPage(): ReactElement {
               </Alert>
             ) : null}
             <TextInput
-              label="Email"
+              label={t('email')}
               value={email}
               onChange={(e) => {
                 setEmail(e.currentTarget.value)
@@ -198,7 +199,7 @@ export function LoginPage(): ReactElement {
               onKeyDown={(e) => e.key === 'Enter' && void submit()}
             />
             <PasswordInput
-              label="Password"
+              label={t('password')}
               value={password}
               onChange={(e) => setPassword(e.currentTarget.value)}
               onKeyDown={(e) => e.key === 'Enter' && void submit()}
@@ -212,15 +213,15 @@ export function LoginPage(): ReactElement {
                 mt={-8}
                 onClick={() => void nav({ to: '/forgot-password' })}
               >
-                Forgot password?
+                {t('forgotPassword')}
               </Anchor>
             ) : (
               <Text size="sm" c="dimmed" mt={-8}>
-                Forgot your password? Ask your admin for a reset link.
+                {t('forgotPasswordAskAdmin')}
               </Text>
             )}
             <Button leftSection={<IconLogin {...iconSm} />} loading={login.isPending} onClick={() => void submit()}>
-              Sign in
+              {t('signIn')}
             </Button>
             <Button
               variant="default"
@@ -228,7 +229,7 @@ export function LoginPage(): ReactElement {
               disabled={!email.trim().includes('@')}
               onClick={() => void checkCompanySso()}
             >
-              Continue with company SSO
+              {t('continueWithCompanySso')}
             </Button>
             {companySso ? (
               <>
@@ -236,7 +237,7 @@ export function LoginPage(): ReactElement {
                   legal={legal}
                   checked={termsAccepted}
                   onChange={setTermsAccepted}
-                  description="Needed to create an account with company single sign-on."
+                  description={t('companySsoTerms')}
                 />
                 <Button
                   component="a"
@@ -244,7 +245,7 @@ export function LoginPage(): ReactElement {
                   disabled={!ssoAllowed}
                   variant="light"
                 >
-                  Sign in to {companySso.organization_name}
+                  {t('signInToOrg', { name: companySso.organization_name })}
                 </Button>
               </>
             ) : null}
@@ -255,17 +256,17 @@ export function LoginPage(): ReactElement {
                 loading={passkeyLogin.isPending}
                 onClick={() => void signInWithPasskey()}
               >
-                Sign in with a passkey
+                {t('signInWithPasskey')}
               </Button>
             ) : null}
             {sso.length > 0 ? (
               <>
-                <Divider label="or" labelPosition="center" />
+                <Divider label={t('or')} labelPosition="center" />
                 <TermsAgreement
                   legal={legal}
                   checked={termsAccepted}
                   onChange={setTermsAccepted}
-                  description="Needed to create an account with single sign-on."
+                  description={t('ssoTerms')}
                 />
                 {sso.map((p) => (
                   <Button
@@ -277,7 +278,7 @@ export function LoginPage(): ReactElement {
                     variant="light"
                     leftSection={<SsoProviderIcon id={p.id} />}
                   >
-                    Sign in with {p.label}
+                    {t('signInWithProvider', { provider: p.label })}
                   </Button>
                 ))}
               </>
@@ -286,7 +287,7 @@ export function LoginPage(): ReactElement {
               <Anchor component="button" type="button" onClick={() => void nav({ to: '/register' })}>
                 <Group gap={6} justify="center">
                   <IconUserPlus size={14} stroke={1.5} />
-                  Create an account
+                  {t('createAccount')}
                 </Group>
               </Anchor>
             ) : null}
