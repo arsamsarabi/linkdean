@@ -126,7 +126,9 @@ describe('filling a draft from the page', () => {
     expect(isFetchableUrl('https://')).toBe(false)
     expect(isFetchableUrl('javascript:alert(1)')).toBe(false)
     expect(isFetchableUrl('example.com')).toBe(false)
+    // Chromium encodes host spaces; we still reject (see isFetchableUrl).
     expect(isFetchableUrl('https://not a url')).toBe(false)
+    expect(isFetchableUrl('http://')).toBe(false)
   })
 })
 

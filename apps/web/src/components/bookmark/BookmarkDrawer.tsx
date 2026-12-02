@@ -97,13 +97,20 @@ export function BookmarkDrawer({
   const pageDetails = usePageDetails()
   // The result of the last Import from URL: a note for an empty page, or why it failed.
   const [fetchNote, setFetchNote] = useState<{ error: boolean; text: string } | null>(null)
-  // Shown under the URL field after blur when the value is not a web address.
-  const [urlError, setUrlError] = useState<string | null>(null)
+  // After the URL field is left (or save fails), show an inline error for a bad address.
+  const [urlTouched, setUrlTouched] = useState(false)
+  // Save-time message (empty URL); blur uses derived invalid-URL copy from draft.
+  const [submitUrlError, setSubmitUrlError] = useState<string | null>(null)
   const pending =
     createBookmark.isPending || updateBookmark.isPending || uploadPreview.isPending || deletePreview.isPending
   const fetchUrl = withWebScheme(draft.url)
   const canFetch = isFetchableUrl(fetchUrl)
   const urlOk = !draft.url.trim() || isFetchableUrl(fetchUrl)
+  const blurUrlError =
+    urlTouched && draft.url.trim() && !isFetchableUrl(fetchUrl)
+      ? 'Enter a valid web address (http:// or https://)'
+      : null
+  const urlError = submitUrlError ?? blurUrlError
   // Vault URLs never leave the instance, so the button is not offered for them.
   const showFetch = !draftHeadsToVault(draft, categories, vaultRequired) && draft.can_write !== false
   const fetching = pageDetails.isPending
@@ -116,7 +123,8 @@ export function BookmarkDrawer({
     setPendingPreview(null)
     setTab('details')
     setFetchNote(null)
-    setUrlError(null)
+    setUrlTouched(false)
+    setSubmitUrlError(null)
   })
 
   /**
@@ -173,9 +181,11 @@ export function BookmarkDrawer({
   async function save(unsorted = false): Promise<void> {
     const badUrl = checkUrl()
     if (badUrl) {
-      setUrlError(badUrl)
+      setUrlTouched(true)
+      setSubmitUrlError(badUrl)
       return
     }
+    setSubmitUrlError(null)
     const tags = draft.tags.map((t) => t.trim()).filter(Boolean)
     const body = {
       url: withWebScheme(draft.url),
@@ -258,13 +268,13 @@ export function BookmarkDrawer({
             const url = e.currentTarget.value
             setDraft((d) => ({ ...d, url }))
             setFetchNote(null)
-            if (urlError && (!url.trim() || isFetchableUrl(withWebScheme(url)))) {
-              setUrlError(null)
-            }
+            setSubmitUrlError(null)
           }}
-          onBlur={() => {
-            // Empty stays the required-field case on submit; blur only flags a typed non-URL.
-            setUrlError(draft.url.trim() ? checkUrl() : null)
+          onBlur={(e) => {
+            // Sync from the DOM value first — Playwright fill() can race React state.
+            const raw = e.currentTarget.value
+            setDraft((d) => (d.url === raw ? d : { ...d, url: raw }))
+            setUrlTouched(true)
           }}
         />
         {showFetch ? (

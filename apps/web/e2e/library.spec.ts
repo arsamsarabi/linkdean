@@ -27,10 +27,7 @@ test.describe('Library', () => {
     await page.getByRole('link', { name: folder }).first().click()
     await expect(page.getByText(title)).toBeVisible()
   })
-  // Blocked on product: BookmarkDrawer has no on-blur URL validation, and POST /api/bookmarks accepts
-  // "https://not a url" (observed: toast "Saved"). Body below is the intended behaviour; flip to `test` once
-  // the drawer validates the URL.
-  test.fixme('LIB-02 @library @smoke: invalid URL blur error blocks Add — assert URL error shows on blur and Add stays disabled', async ({
+  test('LIB-02 @library @smoke: invalid URL blur error blocks Add — assert URL error shows on blur and Add stays disabled', async ({
     page,
   }) => {
     await page.goto('/library')
@@ -39,9 +36,12 @@ test.describe('Library', () => {
     const add = drawer.getByRole('button', { name: 'Add bookmark' })
 
     await expect(add).toBeDisabled() // empty URL
-    await drawer.getByLabel('URL').fill('not a url')
-    await drawer.getByLabel('URL').blur()
-    await expect(drawer.getByText(/valid.*(url|address)/i)).toBeVisible()
+    const url = drawer.getByRole('textbox', { name: 'URL' })
+    await url.click()
+    await url.pressSequentially('not a url')
+    // Click away — locator.blur()/Tab is flaky with Mantine Drawer focus trap.
+    await drawer.getByRole('textbox', { name: 'Title' }).click()
+    await expect(drawer.getByText(/Enter a valid web address/i)).toBeVisible()
     await expect(add).toBeDisabled()
   })
   test('LIB-03 @library @smoke: open library and see saved bookmark — assert saved bookmark card is visible on /library', async ({
