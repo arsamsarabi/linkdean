@@ -383,17 +383,9 @@ async fn rekey_copy(
     let new = write_file(&dir, format, &body)
         .await
         .map_err(|e| e.to_string())?;
-    let swapped = db::set_archive_key(
-        &state.pool,
-        bookmark_id,
-        format,
-        &old,
-        &new,
-        target,
-        nonce,
-    )
-    .await
-    .map_err(|e| e.to_string())?;
+    let swapped = db::set_archive_key(&state.pool, bookmark_id, format, &old, &new, target, nonce)
+        .await
+        .map_err(|e| e.to_string())?;
     let unused = if swapped { old.clone() } else { new };
     remove_files(&dir, std::iter::once(&unused)).await;
     Ok(())
@@ -480,7 +472,9 @@ mod tests {
     #[tokio::test]
     async fn finish_vs_vault_move_reencrypts_plaintext_html() {
         let Ok(url) = std::env::var("DATABASE_URL") else {
-            eprintln!("skipping finish_vs_vault_move_reencrypts_plaintext_html: DATABASE_URL unset");
+            eprintln!(
+                "skipping finish_vs_vault_move_reencrypts_plaintext_html: DATABASE_URL unset"
+            );
             return;
         };
         if db::connect(&url).await.is_err() {
@@ -509,9 +503,16 @@ mod tests {
             .expect("state");
 
         let email = format!("race-{}@archives.test", Uuid::new_v4());
-        let owner = db::create_user(&state.pool, &email, Some("account-password"), None, None, None)
-            .await
-            .expect("user");
+        let owner = db::create_user(
+            &state.pool,
+            &email,
+            Some("account-password"),
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("user");
         db::mark_email_verified(&state.pool, owner.id)
             .await
             .expect("verify");
@@ -619,12 +620,10 @@ mod tests {
 
         reconcile_vault_after_finish(&state, id, owner.id, None).await;
 
-        assert!(
-            db::archives_needing_rekey_for_bookmark(&state.pool, id)
-                .await
-                .unwrap()
-                .is_empty()
-        );
+        assert!(db::archives_needing_rekey_for_bookmark(&state.pool, id)
+            .await
+            .unwrap()
+            .is_empty());
         let row = db::archive_row(&state.pool, id, ArchiveFormat::Html)
             .await
             .unwrap()
