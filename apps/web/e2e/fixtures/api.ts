@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import type { APIRequestContext, APIResponse } from '@playwright/test'
+import { request as playwrightRequest, type APIRequestContext, type APIResponse } from '@playwright/test'
+import { markEmailVerified } from './db'
 
 /** Header the API requires on cookie-authenticated writes (see src/lib/auth/authToken.ts). */
 export const CLIENT_HEADER = { 'X-Linkdean-Client': 'web' }
+
+export type ShareAccess = 'read' | 'write'
 
 /** The setup user's email, so sign-in specs reuse it (registering is rate limited to 10 per 15 min per IP). */
 export const credentialsFile = 'e2e/.auth/credentials.json'
@@ -195,3 +198,73 @@ export async function clearUnsortedQueue(request: APIRequestContext): Promise<vo
     }
   }
 }
+
+/** Fresh API cookie jar so registering a second user does not clobber the owner's session. */
+export async function newApiContext(baseURL: string): Promise<APIRequestContext> {
+  return playwrightRequest.newContext({ baseURL })
+}
+
+/**
+ * Registers + onboards a second user on a dedicated request context, then marks the email
+ * verified in the smoke DB so share invites land in their inbox (not a claim link).
+ */
+export async function seedVerifiedInvitee(
+  baseURL: string,
+  opts: { email?: string; displayName?: string } = {}
+): Promise<{ email: string; password: string; request: APIRequestContext }> {
+  const email = opts.email ?? `e2e-share-${randomUUID()}@example.test`
+  const request = await newApiContext(baseURL)
+  await registerUser(request, { email, displayName: opts.displayName ?? 'Share Invitee' })
+  await completeOnboarding(request)
+  markEmailVerified(email)
+  return { email, password: E2E_PASSWORD, request }
+}
+
+/** Owner invites `email` to a category; returns pending invite id when status is pending. */
+export async function createCategoryShare(
+  request: APIRequestContext,
+  categoryId: string,
+  email: string,
+  access: ShareAccess = 'read'
+): Promise<{ status: string; inviteId?: string; inviteeUserId?: string }> {
+  const res = await call('POST /api/categories/:id/shares', () =>
+    request.post(`/api/categories/${categoryId}/shares`, {
+      headers: CLIENT_HEADER,
+      data: { email, access },
+    })
+  )
+  const body = (await res.json()) as {
+    status: string
+    invite?: { id: string }
+    share?: { invitee_user_id: string }
+  }
+  return {
+    status: body.status,
+    inviteId: body.invite?.id,
+    inviteeUserId: body.share?.invitee_user_id,
+  }
+}
+
+/** Pending share invites for the cookie-authenticated invitee. */
+export async function listShareInvites(
+  request: APIRequestContext
+): Promise<{ id: string; subject_title: string; access: ShareAccess; rejected_at?: string | null }[]> {
+  const res = await call('GET /api/share-invites', () => request.get('/api/share-invites'))
+  const body = (await res.json()) as {
+    invites: { id: string; subject_title: string; access: ShareAccess; rejected_at?: string | null }[]
+  }
+  return body.invites
+}
+
+export async function acceptShareInvite(request: APIRequestContext, inviteId: string): Promise<void> {
+  await call('POST /api/share-invites/:id/accept', () =>
+    request.post(`/api/share-invites/${inviteId}/accept`, { headers: CLIENT_HEADER })
+  )
+}
+
+export async function rejectShareInvite(request: APIRequestContext, inviteId: string): Promise<void> {
+  await call('POST /api/share-invites/:id/reject', () =>
+    request.post(`/api/share-invites/${inviteId}/reject`, { headers: CLIENT_HEADER })
+  )
+}
+

@@ -1,13 +1,221 @@
-import { test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import {
+  acceptShareInvite,
+  createBookmark,
+  createCategory,
+  createCategoryShare,
+  listShareInvites,
+  seedVerifiedInvitee,
+  uniq,
+} from './fixtures/api'
+import { bookmarkCard, inviteePage, openFolderShareDrawer } from './fixtures/ui'
 
 test.describe('Share', () => {
-  test.skip('SHARE-01 @share @p1: share folder with read access to another user — assert invitee sees an invite in notifications', async () => {})
-  test.skip('SHARE-02 @share @p1: invitee accepts share and sees folder — assert folder appears under Shared and in the library', async () => {})
-  test.skip('SHARE-03 @share @p1: read-only invitee cannot edit shared bookmarks — assert edit actions are hidden or disabled', async () => {})
-  test.skip('SHARE-04 @share @p1: owner revokes share — assert folder disappears for the invitee', async () => {})
-  test.skip('SHARE-05 @share @p1: enable public list link from Share drawer — assert /l/{slug} link is shown and copyable', async () => {})
+  test.describe.configure({ mode: 'serial' })
+
+  test('SHARE-01 @share @p1: share folder with read access to another user — assert invitee sees an invite in notifications', async ({
+    page,
+    request,
+    browser,
+    baseURL,
+  }) => {
+    const folder = uniq('SHARE-01 folder')
+    const invitee = await seedVerifiedInvitee(baseURL!)
+    try {
+      await createCategory(request, folder)
+      const drawer = await openFolderShareDrawer(page, folder)
+      await drawer.getByLabel('Email').fill(invitee.email)
+      await drawer.getByRole('button', { name: 'Invite' }).click()
+      await expect(drawer.getByText(invitee.email)).toBeVisible()
+      await expect(drawer.getByText(/Pending/i)).toBeVisible()
+
+      const { page: inviteeUi, close } = await inviteePage(browser, invitee.email, { baseURL })
+      try {
+        await inviteeUi.getByRole('button', { name: /^Notifications/ }).click()
+        await expect(inviteeUi.getByRole('dialog', { name: 'Notifications' })).toBeVisible()
+        await expect(
+          inviteeUi.getByText(new RegExp(`invited you to folder “${folder}” \\(read-only\\)`))
+        ).toBeVisible()
+        await expect(inviteeUi.getByRole('button', { name: 'Accept' })).toBeVisible()
+        await expect(inviteeUi.getByRole('button', { name: 'Decline' })).toBeVisible()
+      } finally {
+        await close()
+      }
+    } finally {
+      await invitee.request.dispose()
+    }
+  })
+
+  test('SHARE-02 @share @p1: invitee accepts share and sees folder — assert folder appears under Shared and in the library', async ({
+    request,
+    browser,
+    baseURL,
+  }) => {
+    const folder = uniq('SHARE-02 folder')
+    const bookmark = uniq('SHARE-02 bookmark')
+    const invitee = await seedVerifiedInvitee(baseURL!)
+    try {
+      const categoryId = await createCategory(request, folder)
+      await createBookmark(request, { title: bookmark, categoryIds: [categoryId] })
+      const share = await createCategoryShare(request, categoryId, invitee.email, 'read')
+      expect(share.status).toBe('pending')
+      expect(share.inviteId).toBeTruthy()
+
+      const { page: inviteeUi, close } = await inviteePage(browser, invitee.email, { baseURL })
+      try {
+        await inviteeUi.goto('/shared')
+        await expect(inviteeUi.getByRole('heading', { name: 'Waiting for you' })).toBeVisible()
+        await expect(
+          inviteeUi.getByText(new RegExp(`invited you to folder “${folder}” \\(read-only\\)`))
+        ).toBeVisible()
+        await inviteeUi.getByRole('button', { name: 'Accept' }).click()
+        await expect(inviteeUi.getByText('Invite accepted')).toBeVisible()
+
+        await expect(inviteeUi.getByRole('heading', { name: 'Shared with me' })).toBeVisible()
+        await expect(inviteeUi.getByRole('link', { name: folder })).toBeVisible()
+
+        await inviteeUi.goto('/library')
+        await inviteeUi.getByRole('button', { name: 'Explorer', exact: true }).click()
+        await expect(inviteeUi.getByRole('heading', { name: 'Shared with you' })).toBeVisible()
+        await expect(inviteeUi.getByRole('button', { name: new RegExp(`Open folder ${folder}`) })).toBeVisible()
+        await inviteeUi.getByRole('button', { name: new RegExp(`Open folder ${folder}`) }).click()
+        await expect(inviteeUi.getByText(bookmark)).toBeVisible()
+      } finally {
+        await close()
+      }
+    } finally {
+      await invitee.request.dispose()
+    }
+  })
+
+  test('SHARE-03 @share @p1: read-only invitee cannot edit shared bookmarks — assert edit actions are hidden or disabled', async ({
+    request,
+    browser,
+    baseURL,
+  }) => {
+    const folder = uniq('SHARE-03 folder')
+    const bookmark = uniq('SHARE-03 bookmark')
+    const invitee = await seedVerifiedInvitee(baseURL!)
+    try {
+      const categoryId = await createCategory(request, folder)
+      await createBookmark(request, { title: bookmark, categoryIds: [categoryId] })
+      const share = await createCategoryShare(request, categoryId, invitee.email, 'read')
+      expect(share.inviteId).toBeTruthy()
+
+      const invites = await listShareInvites(invitee.request)
+      const pending = invites.find((i) => i.id === share.inviteId)
+      expect(pending).toBeTruthy()
+      await acceptShareInvite(invitee.request, share.inviteId!)
+
+      const { page: inviteeUi, close } = await inviteePage(browser, invitee.email, { baseURL })
+      try {
+        await inviteeUi.goto('/library')
+        await inviteeUi.getByRole('button', { name: 'Explorer', exact: true }).click()
+        await inviteeUi.getByRole('button', { name: new RegExp(`Open folder ${folder}`) }).click()
+        await expect(inviteeUi.getByText(bookmark)).toBeVisible()
+
+        await bookmarkCard(inviteeUi, bookmark).getByRole('button', { name: 'Bookmark actions' }).click()
+        await expect(inviteeUi.getByRole('menuitem', { name: 'Edit' })).toHaveCount(0)
+        await expect(inviteeUi.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0)
+      } finally {
+        await close()
+      }
+    } finally {
+      await invitee.request.dispose()
+    }
+  })
+
+  test('SHARE-04 @share @p1: owner revokes share — assert folder disappears for the invitee', async ({
+    page,
+    request,
+    browser,
+    baseURL,
+  }) => {
+    const folder = uniq('SHARE-04 folder')
+    const invitee = await seedVerifiedInvitee(baseURL!)
+    try {
+      const categoryId = await createCategory(request, folder)
+      const share = await createCategoryShare(request, categoryId, invitee.email, 'read')
+      expect(share.inviteId).toBeTruthy()
+      await acceptShareInvite(invitee.request, share.inviteId!)
+
+      const drawer = await openFolderShareDrawer(page, folder)
+      await expect(drawer.getByText(invitee.email)).toBeVisible()
+      await drawer.getByRole('button', { name: 'Revoke share' }).click()
+      await expect(page.getByText('Access revoked')).toBeVisible()
+      await expect(drawer.getByText(invitee.email)).toHaveCount(0)
+
+      const { page: inviteeUi, close } = await inviteePage(browser, invitee.email, { baseURL })
+      try {
+        await inviteeUi.goto('/shared')
+        await expect(inviteeUi.getByRole('link', { name: folder })).toHaveCount(0)
+        await inviteeUi.goto('/library')
+        await inviteeUi.getByRole('button', { name: 'Explorer', exact: true }).click()
+        await expect(inviteeUi.getByRole('button', { name: new RegExp(`Open folder ${folder}`) })).toHaveCount(0)
+      } finally {
+        await close()
+      }
+    } finally {
+      await invitee.request.dispose()
+    }
+  })
+
+  test('SHARE-05 @share @p1: enable public list link from Share drawer — assert /l/{slug} link is shown and copyable', async ({
+    page,
+    request,
+  }) => {
+    const folder = uniq('SHARE-05 folder')
+    await createCategory(request, folder)
+    const drawer = await openFolderShareDrawer(page, folder)
+
+    await drawer.getByRole('switch', { name: 'Enable public URL' }).click()
+    await expect(page.getByText('Public link enabled')).toBeVisible()
+
+    const link = drawer.getByLabel('Link')
+    await expect(link).toBeVisible()
+    await expect(link).toHaveValue(/\/l\/[A-Za-z0-9_-]+/)
+    await expect(drawer.getByRole('button', { name: 'Copy public link' })).toBeVisible()
+    await expect(drawer.locator('code')).toHaveText(/\/l\/[A-Za-z0-9_-]+/)
+  })
+
   test.skip('SHARE-06 @share @p2: save a shared bookmark to my library — assert copy lands in Unsorted', async () => {})
   test.skip('SHARE-07 @share @p2: Shared page lists invites, shared with me and shared by me — assert all three groups render with counts', async () => {})
-  test.skip('SHARE-08 @share @p1: invitee declines share — assert nothing appears in the invitee library', async () => {})
+
+  test('SHARE-08 @share @p1: invitee declines share — assert nothing appears in the invitee library', async ({
+    request,
+    browser,
+    baseURL,
+  }) => {
+    const folder = uniq('SHARE-08 folder')
+    const invitee = await seedVerifiedInvitee(baseURL!)
+    try {
+      const categoryId = await createCategory(request, folder)
+      const share = await createCategoryShare(request, categoryId, invitee.email, 'read')
+      expect(share.inviteId).toBeTruthy()
+
+      const { page: inviteeUi, close } = await inviteePage(browser, invitee.email, { baseURL })
+      try {
+        await inviteeUi.goto('/shared')
+        await expect(
+          inviteeUi.getByText(new RegExp(`invited you to folder “${folder}” \\(read-only\\)`))
+        ).toBeVisible()
+        await inviteeUi.getByRole('button', { name: 'Decline' }).click()
+        await expect(inviteeUi.getByText('Invite declined')).toBeVisible()
+        await expect(
+          inviteeUi.getByText(new RegExp(`invited you to folder “${folder}”`))
+        ).toHaveCount(0)
+        await expect(inviteeUi.getByRole('link', { name: folder })).toHaveCount(0)
+
+        await inviteeUi.goto('/library')
+        await inviteeUi.getByRole('button', { name: 'Explorer', exact: true }).click()
+        await expect(inviteeUi.getByRole('button', { name: new RegExp(`Open folder ${folder}`) })).toHaveCount(0)
+      } finally {
+        await close()
+      }
+    } finally {
+      await invitee.request.dispose()
+    }
+  })
+
   test.skip('SHARE-09 @share @p2: like, rate and comment on a shared bookmark — assert counts update and owner is notified', async () => {})
 })
