@@ -14,11 +14,7 @@ pub fn extract_page_text(html: &str) -> String {
 
     let mut parts = Vec::new();
     collect_text(root, &mut parts);
-    let collapsed: String = parts
-        .join(" ")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
+    let collapsed = join_text_parts(&parts);
 
     collapsed.chars().take(PAGE_TEXT_MAX).collect()
 }
@@ -62,11 +58,7 @@ fn collect_markdown_blocks(el: ElementRef<'_>, out: &mut Vec<String>) {
     if let Some(level) = heading_level(tag) {
         let mut parts = Vec::new();
         collect_text(el, &mut parts);
-        let text = parts
-            .join(" ")
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
+        let text = join_text_parts(&parts);
         if !text.is_empty() {
             out.push(format!("{} {}", "#".repeat(level as usize), text));
         }
@@ -75,11 +67,7 @@ fn collect_markdown_blocks(el: ElementRef<'_>, out: &mut Vec<String>) {
     if tag == "p" || tag == "li" || tag == "blockquote" || tag == "pre" {
         let mut parts = Vec::new();
         collect_text(el, &mut parts);
-        let text = parts
-            .join(" ")
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
+        let text = join_text_parts(&parts);
         if !text.is_empty() {
             out.push(text);
         }
@@ -126,24 +114,76 @@ fn is_chrome(tag: &str) -> bool {
     matches!(tag, "script" | "style" | "nav" | "footer" | "aside")
 }
 
+/// Block-ish tags that create a word boundary even when adjacent text nodes have none.
+fn is_blockish(tag: &str) -> bool {
+    matches!(
+        tag,
+        "p" | "div"
+            | "br"
+            | "hr"
+            | "li"
+            | "tr"
+            | "td"
+            | "th"
+            | "blockquote"
+            | "pre"
+            | "section"
+            | "article"
+            | "header"
+            | "main"
+            | "h1"
+            | "h2"
+            | "h3"
+            | "h4"
+            | "h5"
+            | "h6"
+            | "ul"
+            | "ol"
+            | "table"
+            | "thead"
+            | "tbody"
+            | "tfoot"
+    )
+}
+
+/// Collapse collected text pieces into a single whitespace-normalized string.
+/// Adjacent pieces are concatenated (no forced space) so inline tags do not split
+/// words; source whitespace and block boundaries supply separators.
+fn join_text_parts(parts: &[String]) -> String {
+    parts
+        .concat()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn collect_text(el: ElementRef<'_>, out: &mut Vec<String>) {
-    // Known issue: trimming each text node and joining with spaces splits words across
-    // inline tags (`Hel<i>lo</i>` → `Hel lo`). Fine for search this slice; upgrade by
-    // concatenating adjacent text without a space when no whitespace was in the source.
     for child in el.children() {
         match child.value() {
             Node::Text(t) => {
-                let s = t.trim();
-                if !s.is_empty() {
-                    out.push(s.to_string());
+                // Keep source whitespace so adjacent inline pieces only separate
+                // when the HTML actually had whitespace between them.
+                if !t.is_empty() {
+                    out.push(t.to_string());
                 }
             }
             Node::Element(e) => {
-                if is_chrome(e.name()) {
+                let tag = e.name();
+                if is_chrome(tag) {
+                    continue;
+                }
+                if tag == "br" || tag == "hr" {
+                    out.push(" ".to_string());
                     continue;
                 }
                 if let Some(child_el) = ElementRef::wrap(child) {
+                    if is_blockish(tag) {
+                        out.push(" ".to_string());
+                    }
                     collect_text(child_el, out);
+                    if is_blockish(tag) {
+                        out.push(" ".to_string());
+                    }
                 }
             }
             _ => {}
@@ -154,6 +194,19 @@ fn collect_text(el: ElementRef<'_>, out: &mut Vec<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inline_tags_do_not_split_words() {
+        let html = r#"<html><body><article><p>Hel<i>lo</i> world</p></article></body></html>"#;
+        let text = extract_page_text(html);
+        assert!(text.contains("Hello"), "got {text:?}");
+        assert!(!text.contains("Hel lo"), "got {text:?}");
+        assert!(text.contains("Hello world"), "got {text:?}");
+
+        let md = html_to_reader_markdown(html);
+        assert!(md.contains("Hello"), "got {md:?}");
+        assert!(!md.contains("Hel lo"), "got {md:?}");
+    }
 
     #[test]
     fn article_body_is_kept_and_chrome_is_dropped() {
