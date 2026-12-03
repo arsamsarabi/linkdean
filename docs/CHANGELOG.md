@@ -37,7 +37,7 @@ Every release cuts a section: on release, rename `[Unreleased]` to the new versi
 - **Archive on import**: **Archive new bookmarks** also queues archives for bookmarks created by an import.
 - **Archiving off hides write actions**: when an admin turns archiving off, Archive…, bulk Archive and related settings are hidden; Open and Download for existing copies stay.
 - **Markdown from archives**: download a readable Markdown version of an HTML archive (headings and paragraphs) from the drawer or the archive viewer. Vault copies work while unlocked; nothing new is stored.
-- **Playwright Ops P2:** `@smoke`-only project (`pnpm test:e2e:smoke`); enabled PUB-04 (public list Report), SRCH-08 (trashed bookmarks leave search), LIB-16 (peek panel), and TRASH-07 (history create/delete order).
+- **Playwright Ops P2:** `@smoke`-only project (`pnpm test:e2e:smoke`); enabled PUB-04, SRCH-06/08, LIB-16, TRASH-07, SHARE-06/07 (save copy + Shared page sections), and SET-08 (schedule/cancel account deletion).
 
 ### Fixed
 
