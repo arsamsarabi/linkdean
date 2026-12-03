@@ -1,0 +1,202 @@
+/* Shelf-index section nav for Admin and Config options.
+   Active mark is an ice spine, not a filled pill. */
+
+.header {
+  max-width: 40rem;
+}
+
+.title {
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.description {
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.45;
+  max-width: 36rem;
+}
+
+.groupLabel {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0.85rem 0.65rem 0.35rem;
+  color: var(--mantine-color-dimmed);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  user-select: none;
+}
+
+.groupLabel:first-child {
+  padding-top: 0.15rem;
+}
+
+/* Group labels belong on the side rail only; hide them in the phone strip. */
+.list:not([data-orientation='vertical']) .groupLabel {
+  display: none;
+}
+
+/* Phones: one scrolling row of sections above the panel. */
+.list {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 0.15rem;
+  padding: 0 0 0.35rem;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  scrollbar-width: thin;
+}
+
+.tab {
+  flex-shrink: 0;
+  position: relative;
+  border-radius: 0;
+  background: transparent;
+  color: var(--mantine-color-dimmed);
+  font-weight: 500;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease;
+}
+
+.tab:hover {
+  background: transparent;
+  color: var(--mantine-color-text);
+}
+
+.tab[data-active] {
+  background: transparent;
+  color: var(--mantine-color-text);
+  font-weight: 600;
+}
+
+/* Mobile active: ice underline, not a pill. */
+.tab[data-active]::after {
+  content: '';
+  position: absolute;
+  left: 0.55rem;
+  right: 0.55rem;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--mantine-color-ice-filled);
+}
+
+.tabLabel {
+  line-height: 1.2;
+}
+
+.panel {
+  padding-top: var(--mantine-spacing-lg);
+  min-width: 0;
+}
+
+/* Wide: catalog rail down the side, panel beside it. */
+.list[data-orientation='vertical'] {
+  flex-direction: column;
+  overflow: visible;
+  width: 13.5rem;
+  flex-shrink: 0;
+  position: sticky;
+  top: calc(var(--app-shell-header-height, 64px) + var(--mantine-spacing-md));
+  align-self: flex-start;
+  gap: 0;
+  padding: 0.15rem 0.5rem 0.15rem 0;
+  border-bottom: none;
+  border-inline-end: 1px solid var(--mantine-color-default-border);
+}
+
+.list[data-orientation='vertical'] .groupLabel {
+  padding-inline: 0.75rem;
+}
+
+.list[data-orientation='vertical'] .tab {
+  justify-content: flex-start;
+  width: 100%;
+  padding-block: 0.45rem;
+  padding-inline: 0.75rem 0.5rem;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.list[data-orientation='vertical'] .tab[data-active] {
+  background: color-mix(in srgb, var(--mantine-color-orchid-light) 55%, transparent);
+  color: var(--mantine-color-text);
+}
+
+.list[data-orientation='vertical'] .tab[data-active]::after {
+  left: 0;
+  right: auto;
+  top: 0.35rem;
+  bottom: 0.35rem;
+  width: 2px;
+  height: auto;
+  border-radius: 1px;
+  background: var(--mantine-color-ice-filled);
+}
+
+[data-mantine-color-scheme='dark'] .list[data-orientation='vertical'] .tab[data-active] {
+  background: color-mix(in srgb, var(--mantine-color-violet-light) 35%, transparent);
+}
+
+.list[data-orientation='vertical'] .tabLabel {
+  flex: 1;
+  text-align: start;
+}
+
+.panel[data-orientation='vertical'] {
+  padding-top: 0;
+  padding-inline-start: var(--mantine-spacing-xl);
+}
+
+/* Nested sub-sections (User management): thin underline strip. */
+.subList {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 0.1rem;
+  padding: 0 0 0.4rem;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  scrollbar-width: thin;
+}
+
+.subTab {
+  flex-shrink: 0;
+  position: relative;
+  border-radius: 0;
+  background: transparent;
+  color: var(--mantine-color-dimmed);
+  font-weight: 500;
+}
+
+.subTab:hover {
+  background: transparent;
+  color: var(--mantine-color-text);
+}
+
+.subTab[data-active] {
+  background: transparent;
+  color: var(--mantine-color-text);
+  font-weight: 600;
+}
+
+.subTab[data-active]::after {
+  content: '';
+  position: absolute;
+  left: 0.4rem;
+  right: 0.4rem;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--mantine-color-violet-filled);
+}
+
+.subPanel {
+  padding-top: var(--mantine-spacing-md);
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+}

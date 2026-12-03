@@ -4,6 +4,10 @@ Every release cuts a section: on release, rename `[Unreleased]` to the new versi
 
 ## [Unreleased]
 
+### Added
+
+- **Admin User management** folds Users, Invites, Bans and Reports under one section; Admin and Config options share a shelf-index section nav (grouped labels, ice active mark).
+
 ## [1.0.0] - 2026-12-03
 
 ### Added
