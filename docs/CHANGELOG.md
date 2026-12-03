@@ -8,6 +8,12 @@ Every release cuts a section: on release, rename `[Unreleased]` to the new versi
 
 - **Admin User management** folds Users, Invites, Bans and Reports under one section; Admin and Config options share a shelf-index section nav (grouped labels, ice active mark).
 
+### Fixed
+
+- **Archive Markdown download** keeps headings and list markers, and no longer splits inline HTML into blank-line spam.
+- **Filing tags:** Enter (or comma) commits each tag so you can add several without blurring between them.
+- **Dashboard layout edit** previews section bookmarks at their **Shown as** size so resize matches the live board.
+
 ## [1.0.0] - 2026-12-03
 
 ### Added
