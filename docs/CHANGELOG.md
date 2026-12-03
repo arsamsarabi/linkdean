@@ -13,6 +13,7 @@ Every release cuts a section: on release, rename `[Unreleased]` to the new versi
 - **Archive Markdown download** keeps headings and list markers, and no longer splits inline HTML into blank-line spam.
 - **Filing tags:** Enter (or comma) commits each tag so you can add several without blurring between them.
 - **Dashboard layout edit** previews section bookmarks at their **Shown as** size so resize matches the live board.
+- **Quick peek** tries the live page first; when the site blocks embedding it shows a labeled **Archived copy** if one exists, instead of leaving “refused to connect” on screen.
 
 ## [1.0.0] - 2026-12-03
 

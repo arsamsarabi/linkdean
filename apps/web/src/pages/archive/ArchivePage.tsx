@@ -6,6 +6,7 @@ import { EmptyState, PageContainer, QueryErrorAlert } from '@/components'
 import { useArchives, useBookmark } from '@/hooks'
 import {
   ARCHIVE_FORMAT_LABELS,
+  ARCHIVE_IFRAME_SANDBOX,
   archiveFileUrl,
   archiveMarkdownUrl,
   formatArchiveDate,
@@ -15,8 +16,7 @@ import {
 import type { BookmarkArchive } from '@/schemas'
 import styles from './ArchivePage.module.css'
 
-/** Archived pages run with no scripts and an opaque origin; links open in a new tab. */
-export const ARCHIVE_IFRAME_SANDBOX = 'allow-popups allow-popups-to-escape-sandbox'
+export { ARCHIVE_IFRAME_SANDBOX }
 
 /** `/archive/{id}`: a stored copy inside Linkdean, with the live page and downloads a click away. */
 export function ArchivePage(): ReactElement {

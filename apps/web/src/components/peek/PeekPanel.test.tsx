@@ -1,5 +1,5 @@
 import { MantineProvider } from '@mantine/core'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePeekUi } from '@/stores'
@@ -93,5 +93,57 @@ describe('PeekPanel', () => {
     )
     expect(within(dialog).getByText('A description')).toBeTruthy()
     expect(container.querySelector('iframe')).toBeNull()
+  })
+
+  it('falls back to a labeled archived copy when the live embed is blocked', () => {
+    usePeekUi.setState({
+      target: {
+        ...target,
+        archived: true,
+        archiveFormats: ['html'],
+      },
+      mode: 'open',
+    })
+    const { container } = renderPeek()
+    const live = container.querySelector('iframe')
+    expect(live?.getAttribute('src')).toBe('https://example.com/page')
+    Object.defineProperty(live, 'contentWindow', {
+      configurable: true,
+      get: () => ({ location: { href: 'about:blank' } }),
+    })
+    fireEvent.load(live!)
+    const dialog = screen.getByRole('dialog', { name: /peek: example page/i })
+    expect(within(dialog).getByText('Archived copy')).toBeTruthy()
+    const archive = container.querySelector('iframe')
+    expect(archive?.getAttribute('src')).toBe('/api/bookmarks/b1/archive/html')
+    expect(archive?.getAttribute('title')).toBe('Archived copy: Example page')
+  })
+
+  it('treats an opaque live load as unproven and times out into the archive', () => {
+    vi.useFakeTimers()
+    usePeekUi.setState({
+      target: {
+        ...target,
+        archived: true,
+        archiveFormats: ['html', 'pdf'],
+      },
+      mode: 'open',
+    })
+    const { container } = renderPeek()
+    const live = container.querySelector('iframe')
+    Object.defineProperty(live, 'contentWindow', {
+      configurable: true,
+      get: () => {
+        throw new DOMException('Blocked', 'SecurityError')
+      },
+    })
+    fireEvent.load(live!)
+    expect(container.querySelector('iframe')?.getAttribute('src')).toBe('https://example.com/page')
+    act(() => {
+      vi.advanceTimersByTime(4000)
+    })
+    const dialog = screen.getByRole('dialog', { name: /peek: example page/i })
+    expect(within(dialog).getByText('Archived copy')).toBeTruthy()
+    expect(container.querySelector('iframe')?.getAttribute('src')).toBe('/api/bookmarks/b1/archive/html')
   })
 })

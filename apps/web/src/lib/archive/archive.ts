@@ -1,5 +1,8 @@
 import type { ArchiveFormat, ArchiveSummary, BookmarkArchive } from '@/schemas'
 
+/** Archived HTML runs with no scripts and an opaque origin; links open in a new tab. */
+export const ARCHIVE_IFRAME_SANDBOX = 'allow-popups allow-popups-to-escape-sandbox'
+
 /** A stored copy. The session cookie authorises it, so it works as a frame or link `src`. */
 export function archiveFileUrl(bookmarkId: string, format: ArchiveFormat, download = false): string {
   return `/api/bookmarks/${bookmarkId}/archive/${format}${download ? '?download=1' : ''}`
