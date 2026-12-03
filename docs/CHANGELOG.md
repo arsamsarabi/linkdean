@@ -2,12 +2,9 @@
 
 Every release cuts a section: on release, rename `[Unreleased]` to the new version and date, and start a fresh `[Unreleased]` above it. The Release workflow copies a version's `### Breaking` section into its GitHub release notes.
 
-### Fixed
-
-- Upgraded `url` to 2.5.9 for RUSTSEC-2026-0592 (stack overflow in `Url::origin()` on nested `blob:` URLs).
-
-
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-03
 
 ### Added
 
@@ -43,6 +40,7 @@ Every release cuts a section: on release, rename `[Unreleased]` to the new versi
 
 - **Team-space Explorer folder counts:** `GET /bookmarks/folder-counts?team_id=` counts team folders and Unsorted for Viewer+ members; the web client passes the active workspace team so Explorer tiles match the team library.
 - **Team-space library list:** the web client passes `team_id` on bookmark pages/ids and tag names for the active organization team, so switching workspace shows that team's bookmarks instead of the personal library.
+- Upgraded `url` to 2.5.9 for RUSTSEC-2026-0592 (stack overflow in `Url::origin()` on nested `blob:` URLs).
 
 ## [0.0.13] - 2026-11-18
 
