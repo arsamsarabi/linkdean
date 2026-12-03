@@ -286,5 +286,56 @@ test.describe('Share', () => {
     }
   })
 
-  test.skip('SHARE-09 @share @p2: like, rate and comment on a shared bookmark — assert counts update and owner is notified', async () => {})
+  test('SHARE-09 @share @p2: like, rate and comment on a shared bookmark — assert counts update and owner is notified', async ({
+    request,
+    browser,
+    baseURL,
+    page,
+  }) => {
+    const folder = uniq('SHARE-09 folder')
+    const bookmark = uniq('SHARE-09 bookmark')
+    const comment = uniq('SHARE-09 comment')
+    const invitee = await seedVerifiedInvitee(baseURL!, { displayName: 'Share Nine' })
+    try {
+      const categoryId = await createCategory(request, folder)
+      await createBookmark(request, { title: bookmark, categoryIds: [categoryId] })
+      const share = await createCategoryShare(request, categoryId, invitee.email, 'read')
+      expect(share.inviteId).toBeTruthy()
+      await acceptShareInvite(invitee.request, share.inviteId!)
+
+      const { page: inviteeUi, close } = await inviteePage(browser, invitee.email, { baseURL })
+      try {
+        await inviteeUi.goto('/library')
+        await inviteeUi.getByRole('button', { name: 'Explorer', exact: true }).click()
+        await inviteeUi.getByRole('button', { name: new RegExp(`Open folder ${folder}`) }).click()
+        await expect(inviteeUi.getByText(bookmark)).toBeVisible()
+        await bookmarkCard(inviteeUi, bookmark).getByRole('button', { name: 'Bookmark actions' }).click()
+        await inviteeUi.getByRole('menuitem', { name: 'Likes & comments' }).click()
+        const drawer = inviteeUi.getByRole('dialog', { name: 'Shared activity' })
+        await expect(drawer).toBeVisible()
+        await drawer.getByRole('button', { name: 'Like' }).click()
+        await expect(drawer.getByRole('button', { name: 'Unlike' })).toBeVisible()
+        await expect(drawer.getByText('1', { exact: true }).first()).toBeVisible()
+        // Mantine Rating: fourth star = 4/5
+        await drawer.locator('.mantine-Rating-symbolBody').nth(3).click()
+        await expect(drawer.getByText(/avg 4\.0 \(1\)/)).toBeVisible()
+        await drawer.getByPlaceholder('Write a comment…').fill(comment)
+        await drawer.getByRole('button', { name: 'Comment' }).click()
+        await expect(drawer.getByText(comment)).toBeVisible()
+        await expect(drawer.getByText('Comments (1)')).toBeVisible()
+      } finally {
+        await close()
+      }
+
+      await page.goto('/library')
+      await page.getByRole('button', { name: /^Notifications/ }).click()
+      const notes = page.getByRole('dialog', { name: 'Notifications' })
+      await expect(notes).toBeVisible()
+      await expect(notes.getByText(new RegExp(`liked “${bookmark}”`))).toBeVisible()
+      await expect(notes.getByText(new RegExp(`commented on “${bookmark}”`))).toBeVisible()
+      await expect(notes.getByText(new RegExp(`rated “${bookmark}” 4/5`))).toBeVisible()
+    } finally {
+      await invitee.request.dispose()
+    }
+  })
 })

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import {
   createBookmark,
+  createCategory,
   createVault,
   E2E_VAULT_PASSPHRASE,
   lockAllVaults,
@@ -169,7 +170,29 @@ test.describe('Vault', () => {
     await expect(page.getByText(title)).toBeVisible()
   })
 
-  test.skip('VAULT-08 @vault @p2: vault move checklist lists blockers — assert blocking items are named in the dialog', async () => {})
+  test('VAULT-08 @vault @p2: vault move checklist lists blockers — assert blocking items are named in the dialog', async ({
+    page,
+    request,
+  }) => {
+    const name = uniq('VAULT-08')
+    const folder = uniq('VAULT-08 folder')
+    const title = uniq('VAULT-08 bookmark')
+    await createVault(page.request, name)
+    const categoryId = await createCategory(request, folder)
+    // A filed bookmark cannot enter the vault until it leaves its folders (other_category blocker).
+    await createBookmark(request, { title, categoryIds: [categoryId] })
+
+    await page.goto('/library')
+    await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible()
+    await bookmarkCard(page, title).getByRole('button', { name: 'Bookmark actions' }).click()
+    await page.getByRole('menuitem', { name: 'Move to vault' }).click()
+    const modal = page.getByRole('dialog', { name: 'Move to vault' })
+    await modal.getByRole('combobox', { name: 'Destination' }).click()
+    await page.getByRole('option', { name, exact: true }).click()
+    await modal.getByRole('button', { name: 'Move', exact: true }).click()
+    await expect(modal.getByText('Fix these first, then move again')).toBeVisible()
+    await expect(modal.getByText(new RegExp(`Remove “${title}” from “${folder}”`))).toBeVisible()
+  })
 
   test('VAULT-09 @vault @p2: recovery key can be replaced with passphrase — assert new key shown once', async ({
     page,

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { request as playwrightRequest, type APIRequestContext, type APIResponse } from '@playwright/test'
 import { markEmailVerified } from './db'
 
@@ -276,4 +277,90 @@ export async function enableCategoryPublicLink(request: APIRequestContext, categ
   const body = (await res.json()) as { enabled: boolean; slug?: string | null }
   if (!body.enabled || !body.slug) throw new Error('enableCategoryPublicLink: response missing slug')
   return body.slug
+}
+
+export type AdminUserRow = {
+  id: string
+  email: string
+  is_admin: boolean
+  banned: boolean
+  display_name?: string | null
+}
+
+/** Lists platform users (admin session required). */
+export async function listAdminUsers(request: APIRequestContext): Promise<AdminUserRow[]> {
+  const res = await call('GET /api/admin/users', () => request.get('/api/admin/users'))
+  const body = (await res.json()) as { users: AdminUserRow[] }
+  return body.users
+}
+
+/** Looks up a user id by email via the admin users list. */
+export async function adminUserIdByEmail(request: APIRequestContext, email: string): Promise<string> {
+  const users = await listAdminUsers(request)
+  const hit = users.find((u) => u.email === email)
+  if (!hit) throw new Error(`adminUserIdByEmail: no user ${email}`)
+  return hit.id
+}
+
+/** Admin password-reset URL (`…/reset-password#token=…`). */
+export async function createAdminResetLink(request: APIRequestContext, userId: string): Promise<string> {
+  const res = await call('POST /api/admin/users/:id/reset-link', () =>
+    request.post(`/api/admin/users/${userId}/reset-link`, { headers: CLIENT_HEADER })
+  )
+  const body = (await res.json()) as { url: string }
+  return body.url
+}
+
+/** Bans a user (admin session). */
+export async function banUser(
+  request: APIRequestContext,
+  userId: string,
+  reason: string,
+  opts: { days?: number } = {}
+): Promise<void> {
+  await call('POST /api/admin/users/:id/ban', () =>
+    request.post(`/api/admin/users/${userId}/ban`, {
+      headers: CLIENT_HEADER,
+      data: { reason, days: opts.days },
+    })
+  )
+}
+
+/** Promotes or demotes admin (admin session). */
+export async function setUserAdmin(request: APIRequestContext, userId: string, isAdmin: boolean): Promise<void> {
+  await call('PATCH /api/admin/users/:id', () =>
+    request.patch(`/api/admin/users/${userId}`, {
+      headers: CLIENT_HEADER,
+      data: { is_admin: isAdmin },
+    })
+  )
+}
+
+/** Files an abuse report as the cookie user. */
+export async function createAbuseReport(
+  request: APIRequestContext,
+  body: { target_type: 'public_list' | 'profile' | 'comment'; target_id: string; reason?: string }
+): Promise<string> {
+  const res = await call('POST /api/reports', () =>
+    request.post('/api/reports', {
+      headers: CLIENT_HEADER,
+      data: {
+        target_type: body.target_type,
+        target_id: body.target_id,
+        reason: body.reason ?? 'spam',
+        details: null,
+      },
+    })
+  )
+  return ((await res.json()) as { id: string }).id
+}
+
+/**
+ * Signs in as the setup e2e user on a fresh API jar (for Auth specs that clear storageState).
+ */
+export async function adminApiContext(baseURL: string): Promise<APIRequestContext> {
+  const { email } = JSON.parse(readFileSync(credentialsFile, 'utf8')) as { email: string }
+  const ctx = await newApiContext(baseURL)
+  await loginRequest(ctx, email)
+  return ctx
 }
