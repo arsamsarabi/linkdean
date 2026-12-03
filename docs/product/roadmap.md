@@ -62,5 +62,5 @@ Open defects are not listed here. They are `Known issue:` comments at the code t
 
 Not ranked against product features. Raise coverage as we go; every fix and feature already ships with tests. Playwright `@smoke` and most `@p1` already run on the throwaway stack in PR CI; remaining journey stubs stay in `apps/web/e2e/`:
 
-- **P2** as feasible: admin screenshots and search reindex, passkey and SSO edges, plus the other skipped `@p2` stubs. Shipped so far: archive viewer (ARC-02–04), PUB-04, SRCH-06/08, LIB-16, TRASH-07, SHARE-06/07, SET-08.
+- **P2** as feasible: admin screenshots and search reindex, passkey and SSO edges, plus the other skipped `@p2` stubs. Shipped so far: archive viewer (ARC-02–04), PUB-04, SRCH-06/08, LIB-16, TRASH-07, SHARE-06/07, SET-08, FILE-06, LIB-17, VAULT-09.
 - Local `@smoke` project: `pnpm test:e2e:smoke` (`--project=smoke`).
