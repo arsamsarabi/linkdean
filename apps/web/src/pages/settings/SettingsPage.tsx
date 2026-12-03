@@ -1,18 +1,18 @@
 import { useCallback, type ReactElement } from 'react'
-import { Group, Stack, Tabs, Text, ThemeIcon, Title, useMantineColorScheme } from '@mantine/core'
+import { Stack, Tabs, Text, useMantineColorScheme } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
-import {
-  IconArchive,
-  IconArrowsExchange,
-  IconBell,
-  IconBolt,
-  IconKey,
-  IconLock,
-  IconSettings,
-} from '@tabler/icons-react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { ApiKeysPanel, ImportExportPanel, QueryErrorAlert, VaultPanel, VaultPreferencesCard } from '@/components'
+import {
+  ApiKeysPanel,
+  sectionNavClasses as classes,
+  ImportExportPanel,
+  QueryErrorAlert,
+  SectionGroupLabel,
+  SectionPageHeader,
+  VaultPanel,
+  VaultPreferencesCard,
+} from '@/components'
 import { applyTheme, useArchivesEnabled, useMe, useUpdateSettings } from '@/hooks'
 import type { UserSettings } from '@/schemas'
 import { ArchiveSettingsPanel } from './ArchiveSettingsPanel'
@@ -20,7 +20,6 @@ import { DeleteAccountCard } from './DeleteAccountCard'
 import { FastCapturePanel } from './FastCapturePanel'
 import { GeneralSettingsPanel } from './GeneralSettingsPanel'
 import { NotificationEmailsPanel } from './NotificationEmailsPanel'
-import classes from './SettingsPage.module.css'
 import { SettingsSkeleton } from './SettingsSkeleton'
 import { VaultAutoLockSettings } from './VaultAutoLockSettings'
 
@@ -40,7 +39,7 @@ export function SettingsPage(): ReactElement {
   const tab: SettingsTab = isSettingsTab(search.tab) ? search.tab : 'general'
   const settings = me.data?.settings
   const save = useUpdateSettings()
-  // Sections run down the side on wide screens, and as a scrolling row on phones.
+  // Catalog rail on wide screens; scrolling index strip on phones.
   const wide = useMediaQuery('(min-width: 62em)', true)
 
   function patch(p: Partial<UserSettings>): void {
@@ -66,12 +65,10 @@ export function SettingsPage(): ReactElement {
 
   return (
     <Stack gap="xl">
-      <Group gap="md">
-        <ThemeIcon size={40} radius="md" variant="light" color="violet">
-          <IconSettings size={22} stroke={1.5} />
-        </ThemeIcon>
-        <Title order={2}>Config options</Title>
-      </Group>
+      <SectionPageHeader
+        title="Config options"
+        description="How Linkdean behaves for your account: capture, archive, vault, and keys."
+      />
 
       {me.isError ? <QueryErrorAlert error={me.error} onRetry={() => void me.refetch()} /> : null}
 
@@ -83,29 +80,18 @@ export function SettingsPage(): ReactElement {
         classNames={{ list: classes.list, panel: classes.panel, tab: classes.tab, tabLabel: classes.tabLabel }}
       >
         <Tabs.List aria-label="Settings sections">
-          <Tabs.Tab value="general" leftSection={<IconSettings size={16} stroke={1.5} />}>
-            General
-          </Tabs.Tab>
-          <Tabs.Tab value="notifications" leftSection={<IconBell size={16} stroke={1.5} />}>
-            Notifications
-          </Tabs.Tab>
-          <Tabs.Tab value="capture" leftSection={<IconBolt size={16} stroke={1.5} />}>
-            Fast capture
-          </Tabs.Tab>
-          {archivesEnabled ? (
-            <Tabs.Tab value="archive" leftSection={<IconArchive size={16} stroke={1.5} />}>
-              Archive
-            </Tabs.Tab>
-          ) : null}
-          <Tabs.Tab value="import" leftSection={<IconArrowsExchange size={16} stroke={1.5} />}>
-            Import / Export
-          </Tabs.Tab>
-          <Tabs.Tab value="vault" leftSection={<IconLock size={16} stroke={1.5} />}>
-            Vault
-          </Tabs.Tab>
-          <Tabs.Tab value="api-keys" leftSection={<IconKey size={16} stroke={1.5} />}>
-            API keys
-          </Tabs.Tab>
+          <SectionGroupLabel>Preferences</SectionGroupLabel>
+          <Tabs.Tab value="general">General</Tabs.Tab>
+          <Tabs.Tab value="notifications">Notifications</Tabs.Tab>
+
+          <SectionGroupLabel>Capture</SectionGroupLabel>
+          <Tabs.Tab value="capture">Fast capture</Tabs.Tab>
+          {archivesEnabled ? <Tabs.Tab value="archive">Archive</Tabs.Tab> : null}
+
+          <SectionGroupLabel>Your data</SectionGroupLabel>
+          <Tabs.Tab value="import">Import / Export</Tabs.Tab>
+          <Tabs.Tab value="vault">Vault</Tabs.Tab>
+          <Tabs.Tab value="api-keys">API keys</Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value="general">

@@ -56,6 +56,15 @@ describe('AdminPage tabs', () => {
     expect(screen.queryByText('general panel')).toBeNull()
   })
 
+  it('folds user pages under User management and keeps deep-link tabs', () => {
+    state.tab = 'reports'
+    renderPage()
+    expect(screen.getByRole('tab', { name: 'User management', selected: true })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Reports', selected: true })).toBeTruthy()
+    expect(screen.getByText('reports panel')).toBeTruthy()
+    expect(screen.queryByText('users panel')).toBeNull()
+  })
+
   it('puts the chosen tab in the URL, and General back to a bare /admin', async () => {
     state.tab = 'users'
     renderPage()
@@ -63,5 +72,12 @@ describe('AdminPage tabs', () => {
     expect(state.nav).toHaveBeenCalledWith({ to: '/admin', search: { tab: 'reports' } })
     await userEvent.click(screen.getByRole('tab', { name: 'General' }))
     expect(state.nav).toHaveBeenCalledWith({ to: '/admin', search: {} })
+  })
+
+  it('opens Users when User management is chosen from another section', async () => {
+    state.tab = 'email'
+    renderPage()
+    await userEvent.click(screen.getByRole('tab', { name: 'User management' }))
+    expect(state.nav).toHaveBeenCalledWith({ to: '/admin', search: { tab: 'users' } })
   })
 })
