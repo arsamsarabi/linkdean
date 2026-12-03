@@ -50,46 +50,102 @@ fn heading_level(tag: &str) -> Option<u8> {
     }
 }
 
+fn element_text(el: ElementRef<'_>) -> String {
+    let mut parts = Vec::new();
+    collect_text(el, &mut parts);
+    join_text_parts(&parts)
+}
+
+fn is_markdown_structure(tag: &str) -> bool {
+    heading_level(tag).is_some()
+        || matches!(
+            tag,
+            "p" | "ul"
+                | "ol"
+                | "li"
+                | "blockquote"
+                | "pre"
+                | "div"
+                | "section"
+                | "article"
+                | "main"
+                | "header"
+        )
+}
+
 fn collect_markdown_blocks(el: ElementRef<'_>, out: &mut Vec<String>) {
     let tag = el.value().name();
     if is_chrome(tag) {
         return;
     }
     if let Some(level) = heading_level(tag) {
-        let mut parts = Vec::new();
-        collect_text(el, &mut parts);
-        let text = join_text_parts(&parts);
+        let text = element_text(el);
         if !text.is_empty() {
             out.push(format!("{} {}", "#".repeat(level as usize), text));
         }
         return;
     }
-    if tag == "p" || tag == "li" || tag == "blockquote" || tag == "pre" {
-        let mut parts = Vec::new();
-        collect_text(el, &mut parts);
-        let text = join_text_parts(&parts);
+    if tag == "p" || tag == "blockquote" || tag == "pre" {
+        let text = element_text(el);
         if !text.is_empty() {
             out.push(text);
         }
         return;
     }
+    if tag == "ul" || tag == "ol" {
+        let ordered = tag == "ol";
+        let mut n = 1u32;
+        for child in el.children() {
+            if let Node::Element(_) = child.value() {
+                if let Some(child_el) = ElementRef::wrap(child) {
+                    if child_el.value().name() == "li" {
+                        let text = element_text(child_el);
+                        if text.is_empty() {
+                            continue;
+                        }
+                        if ordered {
+                            out.push(format!("{n}. {text}"));
+                            n += 1;
+                        } else {
+                            out.push(format!("- {text}"));
+                        }
+                    } else {
+                        collect_markdown_blocks(child_el, out);
+                    }
+                }
+            }
+        }
+        return;
+    }
+    if tag == "li" {
+        // Orphan list item (no ul/ol parent in the walk).
+        let text = element_text(el);
+        if !text.is_empty() {
+            out.push(format!("- {text}"));
+        }
+        return;
+    }
 
-    for child in el.children() {
-        match child.value() {
-            Node::Element(_) => {
+    // Containers: recurse structured children, or emit one paragraph for inline-only trees.
+    // Never emit a block per loose text node — that produced blank-line spam with no structure.
+    let has_structure = el.children().any(|c| match c.value() {
+        Node::Element(e) => is_markdown_structure(e.name()) && !is_chrome(e.name()),
+        _ => false,
+    });
+    if has_structure {
+        for child in el.children() {
+            if let Node::Element(_) = child.value() {
                 if let Some(child_el) = ElementRef::wrap(child) {
                     collect_markdown_blocks(child_el, out);
                 }
             }
-            Node::Text(t) => {
-                let s = t.trim();
-                if !s.is_empty() {
-                    // Loose text under article/div/body — treat as a paragraph.
-                    out.push(s.split_whitespace().collect::<Vec<_>>().join(" "));
-                }
-            }
-            _ => {}
         }
+        return;
+    }
+
+    let text = element_text(el);
+    if !text.is_empty() {
+        out.push(text);
     }
 }
 
@@ -277,6 +333,29 @@ mod tests {
         assert!(md.contains("## Sub"));
         assert!(md.contains("First para."));
         assert!(md.contains("Second."));
+    }
+
+    #[test]
+    fn lists_become_markdown_markers() {
+        let html = r#"<html><body><article>
+          <ul><li>Alpha</li><li>Beta</li></ul>
+          <ol><li>One</li><li>Two</li></ol>
+        </article></body></html>"#;
+        let md = html_to_reader_markdown(html);
+        assert!(md.contains("- Alpha"), "got {md:?}");
+        assert!(md.contains("- Beta"), "got {md:?}");
+        assert!(md.contains("1. One"), "got {md:?}");
+        assert!(md.contains("2. Two"), "got {md:?}");
+    }
+
+    #[test]
+    fn inline_markup_under_div_is_one_paragraph_not_line_spam() {
+        let html = r#"<html><body><article>
+          <div>Hello <b>world</b>!</div>
+        </article></body></html>"#;
+        let md = html_to_reader_markdown(html);
+        assert_eq!(md, "Hello world!");
+        assert!(!md.contains("\n\n"), "got {md:?}");
     }
 
     #[test]

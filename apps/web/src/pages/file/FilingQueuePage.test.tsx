@@ -107,6 +107,19 @@ describe('FilingQueuePage', () => {
     expect(state.remove).not.toHaveBeenCalled()
   })
 
+  it('commits several tags with Enter without needing blur between them', async () => {
+    renderPage()
+    const tags = screen.getByRole('combobox', { name: 'Tags' })
+    await userEvent.type(tags, 'rust{Enter}')
+    await userEvent.type(tags, 'axum{Enter}')
+    await userEvent.click(screen.getByRole('button', { name: /Rust/ }))
+    await userEvent.click(fileButton())
+    expect(state.update).toHaveBeenCalledWith(
+      { id: 'a', body: { category_ids: ['f1'], tags: ['rust', 'axum'], is_favorite: false } },
+      expect.anything()
+    )
+  })
+
   it('says when there is nothing to file', () => {
     state.items = []
     renderPage()

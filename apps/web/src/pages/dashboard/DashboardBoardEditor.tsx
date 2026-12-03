@@ -14,9 +14,11 @@ import {
 } from '@/services'
 import { BentoGrid } from './BentoGrid'
 import editor from './DashboardBoardEditor.module.css'
+import { DashboardSectionItems } from './DashboardSectionItems'
 import panel from './DashboardSectionPanel.module.css'
 import { PinnedBody } from './PinnedBody'
 import { kindAccent, SECTION_KIND_LOOK } from './sectionKinds'
+import { DISPLAY_OPTIONS } from './sectionOptions'
 import { SectionSettingsDrawer, type SectionPatch } from './SectionSettingsDrawer'
 
 const iconSm = { size: 16, stroke: 1.5 } as const
@@ -76,6 +78,11 @@ function EditableSection({
   const look = SECTION_KIND_LOOK[section.kind]
   const label = sectionLabel(section)
   const caption = sectionFillsItself(section) ? (describeSectionSource(section, folderName) ?? 'Fills itself') : null
+  const shownAs = DISPLAY_OPTIONS.find((o) => o.value === section.display)?.label ?? section.display
+  const pins = section.bookmark_ids.flatMap((id) => {
+    const b = bookmarkById.get(id)
+    return b ? [b] : []
+  })
 
   const onHandleKey = (e: KeyboardEvent<HTMLButtonElement>): void => {
     if (onKeyboardStep(e.code, e.shiftKey)) e.preventDefault()
@@ -132,6 +139,9 @@ function EditableSection({
           <Badge size="sm" variant="outline" color="gray" radius="sm" title="Columns × rows">
             {section.layout.w} × {section.layout.h}
           </Badge>
+          <Badge size="sm" variant="outline" color="gray" radius="sm" title="Shown as">
+            {shownAs}
+          </Badge>
           {caption ? (
             <Text size="xs" c="dimmed" lineClamp={1}>
               {caption}
@@ -142,8 +152,24 @@ function EditableSection({
       <div className={editor.body}>
         {sectionFillsItself(section) ? (
           <Text size="sm" c="dimmed">
-            Shows up to {section.item_limit} bookmarks. Open the settings to change what fills it.
+            Shows up to {section.item_limit} bookmarks as {shownAs.toLowerCase()}. Open the settings to change what
+            fills it or how they look.
           </Text>
+        ) : pins.length > 0 ? (
+          <Stack gap="sm">
+            {/* Same Shown as size as the live board, so layout edits match the final look. */}
+            <DashboardSectionItems
+              kind={section.kind}
+              display={section.display}
+              items={pins.map((bookmark) => ({ bookmark }))}
+              viewerUserId={undefined}
+            />
+            <Group gap="xs">
+              <Button size="compact-sm" variant="light" leftSection={<IconPlus size={14} />} onClick={onOpenSettings}>
+                Edit bookmarks
+              </Button>
+            </Group>
+          </Stack>
         ) : (
           <PinnedBody
             section={section}

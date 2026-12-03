@@ -67,6 +67,8 @@ function FilingCard({
     tags: bookmark.tags ?? [],
     favorite: bookmark.is_favorite ?? false,
   })
+  // Controlled so Enter can commit a tag even when Mantine leaves a dropdown option highlighted.
+  const [tagSearch, setTagSearch] = useState('')
   const suggestions = useFilingSuggestions(bookmark.id)
   const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
   const folderSuggestions = (suggestions.data?.folders ?? [])
@@ -193,7 +195,29 @@ function FilingCard({
         </Stack>
 
         <Stack gap="xs">
-          <TagsInput label="Tags" value={draft.tags} onChange={(tags) => setDraft((d) => ({ ...d, tags }))} clearable />
+          <TagsInput
+            label="Tags"
+            description="Type a tag, then Enter or comma. Add as many as you need."
+            value={draft.tags}
+            onChange={(tags) => setDraft((d) => ({ ...d, tags }))}
+            searchValue={tagSearch}
+            onSearchChange={setTagSearch}
+            data={tagSuggestions.map((t) => t.name)}
+            splitChars={[',']}
+            selectFirstOptionOnChange={false}
+            acceptValueOnBlur
+            clearable
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+              const next = tagSearch.trim()
+              if (!next) return
+              // Mantine skips freeform Enter when any dropdown option is highlighted.
+              e.preventDefault()
+              e.stopPropagation()
+              setDraft((d) => (d.tags.includes(next) ? d : { ...d, tags: [...d.tags, next] }))
+              setTagSearch('')
+            }}
+          />
           {tagSuggestions.length ? (
             <Group gap={6} aria-label="Tags you use on this site" role="group">
               {tagSuggestions.map((t) => (

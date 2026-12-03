@@ -1,10 +1,16 @@
 import { MantineProvider } from '@mantine/core'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Bookmark } from '@/schemas'
 import { defaultSectionSettings, type DashboardDraft } from '@/services'
 import { DashboardBoardEditor } from './DashboardBoardEditor'
+
+vi.mock('@/hooks', async (orig) => ({
+  ...(await orig<typeof import('@/hooks')>()),
+  useRecordBookmarkOpen: () => vi.fn(),
+}))
 
 const bm = (id: string, title: string): Bookmark =>
   ({ id, title, url: `https://${id}.example`, is_vault: false }) as Bookmark
@@ -41,19 +47,22 @@ function renderEditor(canAddSelfFilling = true) {
     onRemoveSection: vi.fn(),
     onAddSection: vi.fn(() => 'p'),
   }
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <MantineProvider env="test">
-      <DashboardBoardEditor
-        draft={draft}
-        bookmarkOptions={bookmarks.map((b) => ({ value: b.id, label: b.title }))}
-        bookmarkById={new Map(bookmarks.map((b) => [b.id, b]))}
-        folderOptions={[]}
-        tagOptions={[]}
-        folderName={() => undefined}
-        canAddSelfFilling={canAddSelfFilling}
-        {...handlers}
-      />
-    </MantineProvider>
+    <QueryClientProvider client={qc}>
+      <MantineProvider env="test">
+        <DashboardBoardEditor
+          draft={draft}
+          bookmarkOptions={bookmarks.map((b) => ({ value: b.id, label: b.title }))}
+          bookmarkById={new Map(bookmarks.map((b) => [b.id, b]))}
+          folderOptions={[]}
+          tagOptions={[]}
+          folderName={() => undefined}
+          canAddSelfFilling={canAddSelfFilling}
+          {...handlers}
+        />
+      </MantineProvider>
+    </QueryClientProvider>
   )
   return handlers
 }
@@ -73,12 +82,15 @@ describe('DashboardBoardEditor', () => {
   afterAll(() => vi.unstubAllGlobals())
   afterEach(cleanup)
 
-  it('gives every section and pinned bookmark a named handle', () => {
+  it('gives every section a named move handle and keeps Shown as preview', () => {
     renderEditor()
     expect(screen.getByRole('button', { name: 'Move or resize section “Daily”' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Move or resize section “New”' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Move bookmark “Alpha”' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Move bookmark “Beta”' })).toBeTruthy()
+    const daily = screen.getByRole('region', { name: 'Section “Daily”' })
+    expect(within(daily).getByText('Medium')).toBeTruthy()
+    expect(within(daily).getByText('Alpha')).toBeTruthy()
+    expect(within(daily).getByText('Beta')).toBeTruthy()
+    expect(within(daily).getByRole('button', { name: 'Edit bookmarks' })).toBeTruthy()
   })
 
   it('shows each section size in columns by rows', () => {
@@ -104,10 +116,10 @@ describe('DashboardBoardEditor', () => {
     expect(placed.get('p')!.y).toBe(8)
   })
 
-  it('unpins a bookmark and removes a section', async () => {
+  it('opens bookmark settings from the preview and removes a section', async () => {
     const h = renderEditor()
-    await userEvent.click(screen.getByRole('button', { name: 'Unpin “Alpha”' }))
-    expect(h.onUpdateBookmarks).toHaveBeenCalledWith(0, ['b'])
+    await userEvent.click(screen.getByRole('button', { name: 'Edit bookmarks' }))
+    expect(await screen.findByRole('dialog', { name: 'Pinned section' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Remove “New”' }))
     expect(h.onRemoveSection).toHaveBeenCalledWith(1)
   })
