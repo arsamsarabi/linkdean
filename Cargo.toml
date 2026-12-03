@@ -74,7 +74,7 @@ linkdean-mail = { path = "crates/mail" }
 html2text = "0.17.4"
 lettre = { version = "0.11.24", default-features = false, features = ["builder", "smtp-transport", "hostname", "tokio1", "tokio1-rustls-tls"] }
 minijinja = { version = "3.0.5", features = ["serde"] }
-mrml = "6.0.1"
+mrml = "7.0.0"
 
 # Tests and the dev stack build unoptimized, which makes each Argon2id hash (64 MiB, 3 passes)
 # take seconds. Optimize just the hashing crates; release builds are unaffected.
