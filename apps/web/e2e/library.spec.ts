@@ -87,6 +87,19 @@ test.describe('Library', () => {
   test.skip('LIB-13 @library @p1: bulk select moves bookmarks to a folder — assert selected bookmarks appear in the target folder', async () => {})
   test.skip('LIB-14 @library @p1: edit bookmark title and notes — assert changes persist after reload', async () => {})
   test.skip('LIB-15 @library @p1: favorite and unread toggles filter the library — assert Favorites and Unread views list only flagged bookmarks', async () => {})
-  test.skip('LIB-16 @library @p2: quick peek opens a bookmark in a panel — assert panel opens and Esc closes it', async () => {})
+  test('LIB-16 @library @p2: quick peek opens a bookmark in a panel — assert panel opens and Esc closes it', async ({
+    page,
+    request,
+  }) => {
+    const title = uniq('LIB-16 peek')
+    await createBookmark(request, { title, url: 'https://example.com/lib-16-peek' })
+    await page.goto('/library')
+    await bookmarkCard(page, title).getByRole('button', { name: 'Bookmark actions' }).click()
+    await page.getByRole('menuitem', { name: 'Peek' }).click()
+    const peek = page.getByRole('dialog', { name: new RegExp(`Peek:\\s*${title}`) })
+    await expect(peek).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(peek).toBeHidden()
+  })
   test.skip('LIB-17 @library @p2: paste URL outside a field opens new-bookmark form — assert form opens with the pasted URL', async () => {})
 })

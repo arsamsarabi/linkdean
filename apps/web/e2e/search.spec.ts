@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createBookmark, createCategory, setBookmarkCategories, uniq } from './fixtures/api'
+import { createBookmark, createCategory, deleteBookmark, setBookmarkCategories, uniq } from './fixtures/api'
 import { bookmarkCard } from './fixtures/ui'
 
 test.describe('Search', () => {
@@ -33,5 +33,24 @@ test.describe('Search', () => {
   test.skip('SRCH-05 @search @p1: header search finds a bookmark by title — assert matching result is listed', async () => {})
   test.skip('SRCH-06 @search @p2: vault bookmarks never appear in search — assert locked or unlocked vault titles are not listed', async () => {})
   test.skip('SRCH-07 @search @p1: search with no results shows empty state — assert empty message is visible', async () => {})
-  test.skip('SRCH-08 @search @p2: deleted bookmarks do not appear in search — assert trashed bookmark is not listed', async () => {})
+  test('SRCH-08 @search @p2: deleted bookmarks do not appear in search — assert trashed bookmark is not listed', async ({
+    page,
+    request,
+  }) => {
+    const title = uniq('SRCH08gone')
+    const search = (): Promise<unknown[]> =>
+      request
+        .get(`/api/search?q=${encodeURIComponent(title)}`)
+        .then((r) => r.json())
+        .then((b: { hits: unknown[] }) => b.hits)
+
+    const id = await createBookmark(request, { title })
+    await expect.poll(async () => (await search()).length).toBeGreaterThan(0)
+    await deleteBookmark(request, id)
+    await expect.poll(async () => (await search()).length).toBe(0)
+
+    await page.goto('/library')
+    await page.getByPlaceholder('Search bookmarks…').fill(title)
+    await expect(page.getByText(title)).toBeHidden()
+  })
 })

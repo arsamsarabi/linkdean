@@ -10,5 +10,4 @@ test.describe('Settings', () => {
   test.skip('SET-07 @settings @p1: change password signs out other sessions — assert new password works and old fails', async () => {})
   test.skip('SET-08 @settings @p2: schedule account deletion with confirm and cancel it — assert grace banner shows and cancel clears it', async () => {})
   test.skip('SET-09 @settings @p1: revoke API key — assert key leaves the list', async () => {})
-  test.skip('SET-10 @settings @p2: schedule account deletion with confirm and cancel it — assert grace banner shows and cancel clears it', async () => {})
 })
