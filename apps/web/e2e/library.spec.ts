@@ -101,5 +101,21 @@ test.describe('Library', () => {
     await page.keyboard.press('Escape')
     await expect(peek).toBeHidden()
   })
-  test.skip('LIB-17 @library @p2: paste URL outside a field opens new-bookmark form — assert form opens with the pasted URL', async () => {})
+  test('LIB-17 @library @p2: paste URL outside a field opens new-bookmark form — assert form opens with the pasted URL', async ({
+    page,
+  }) => {
+    const url = `https://example.com/lib-17-${Date.now()}`
+    await page.goto('/library')
+    await expect(page.getByRole('button', { name: 'Add bookmark' }).first()).toBeVisible()
+    // Focus outside inputs, then fire a paste with clipboardData (same path as usePasteToAdd).
+    await page.getByRole('heading', { name: 'Library' }).click()
+    await page.evaluate((pasted) => {
+      const e = new Event('paste', { bubbles: true, cancelable: true })
+      Object.defineProperty(e, 'clipboardData', { value: { getData: () => pasted } })
+      document.dispatchEvent(e)
+    }, url)
+    const drawer = page.getByRole('dialog', { name: 'Add bookmark' })
+    await expect(drawer).toBeVisible()
+    await expect(drawer.getByLabel('URL')).toHaveValue(url)
+  })
 })

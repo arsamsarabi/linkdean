@@ -170,5 +170,29 @@ test.describe('Vault', () => {
   })
 
   test.skip('VAULT-08 @vault @p2: vault move checklist lists blockers — assert blocking items are named in the dialog', async () => {})
-  test.skip('VAULT-09 @vault @p2: recovery key can be replaced with passphrase — assert new key shown once', async () => {})
+
+  test('VAULT-09 @vault @p2: recovery key can be replaced with passphrase — assert new key shown once', async ({
+    page,
+  }) => {
+    const name = uniq('VAULT-09')
+    // page.request shares the browser cookie jar (vault unlock is session-scoped).
+    await createVault(page.request, name)
+
+    await page.goto('/settings')
+    await page.getByRole('tab', { name: 'Vault' }).click()
+    const card = vaultSettingsCard(page, name)
+    await expect(card.getByText('Unlocked')).toBeVisible()
+    await card.getByRole('button', { name: 'Replace recovery key' }).click()
+
+    const confirm = page.getByRole('dialog', { name: 'Replace recovery key?' })
+    await confirm.getByRole('textbox', { name: `Passphrase for ${name}` }).fill(E2E_VAULT_PASSPHRASE)
+    await confirm.getByRole('button', { name: 'Replace key' }).click()
+
+    const recovery = page.getByRole('dialog', { name: 'Save your recovery key' })
+    await expect(recovery).toBeVisible()
+    await expect(recovery.locator('.mantine-Code-root')).not.toBeEmpty()
+    await recovery.getByLabel('I saved this recovery key').check()
+    await recovery.getByRole('button', { name: 'Done' }).click()
+    await expect(recovery).toBeHidden()
+  })
 })

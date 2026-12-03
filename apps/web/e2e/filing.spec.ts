@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { clearUnsortedQueue, createBookmark, createCategory, uniq } from './fixtures/api'
 
@@ -84,5 +85,54 @@ test.describe('Filing queue', () => {
     await expect(page.getByText(title)).toBeVisible()
   })
 
-  test.skip('FILE-06 @filing @p2: keyboard shortcuts 1–5, Enter, S and D work — assert each key triggers its action', async () => {})
+  test('FILE-06 @filing @p2: keyboard shortcuts 1–5, Enter, S and D work — assert each key triggers its action', async ({
+    page,
+    request,
+  }) => {
+    const folder = uniq('FILE-06 folder')
+    const host = `file06-${randomUUID().slice(0, 8)}.example`
+    const seed = uniq('FILE-06 seed')
+    const toFile = uniq('FILE-06 file')
+    const toSkip = uniq('FILE-06 skip')
+    const toDelete = uniq('FILE-06 delete')
+    const folderId = await createCategory(request, folder)
+    await createBookmark(request, {
+      title: seed,
+      url: `https://${host}/seed`,
+      categoryIds: [folderId],
+    })
+    // Newest first: create delete → skip → file so file is the first card.
+    await createBookmark(request, { title: toDelete, url: `https://${host}/delete` })
+    await createBookmark(request, { title: toSkip, url: `https://${host}/skip` })
+    await createBookmark(request, { title: toFile, url: `https://${host}/file` })
+
+    await page.goto('/file')
+    await expect(page.getByLabel('Title')).toHaveValue(toFile)
+    await expect(page.getByRole('group', { name: 'Folders you use on this site' })).toBeVisible()
+    // Blur the title field so digit / letter keys hit the page handler.
+    await page.getByRole('heading', { name: 'File Unsorted' }).click()
+    await page.keyboard.press('1')
+    await expect(page.getByRole('button', { name: 'File', exact: true })).toBeEnabled()
+    await page.keyboard.press('Enter')
+    await expect(page.getByLabel('Title')).toHaveValue(toSkip)
+
+    await page.getByRole('heading', { name: 'File Unsorted' }).click()
+    await page.keyboard.press('s')
+    await expect(page.getByLabel('Title')).toHaveValue(toDelete)
+
+    await page.getByRole('heading', { name: 'File Unsorted' }).click()
+    await page.keyboard.press('d')
+    await expect(page.getByText(/All done|Moved to Deleted/i).first()).toBeVisible()
+
+    await page.goto('/library')
+    await page.getByRole('link', { name: folder }).first().click()
+    await expect(page.getByText(toFile)).toBeVisible()
+
+    await page.goto('/library')
+    await page.getByRole('link', { name: 'Unsorted' }).first().click()
+    await expect(page.getByText(toSkip)).toBeVisible()
+
+    await page.goto('/trash')
+    await expect(page.getByText(toDelete)).toBeVisible()
+  })
 })
