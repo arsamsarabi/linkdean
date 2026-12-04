@@ -158,8 +158,10 @@ Runtime configuration is environment variables only. The full reference, with de
 ### With live reload (recommended)
 
 ```bash
-docker compose -f deploy/docker/docker-compose.dev.yml up --build
+make dev
 ```
+
+Same as `docker compose -f deploy/docker/docker-compose.dev.yml up --build`. Other helpers: `make down`, `make logs`, `make dev-d` (detached), `make db` (Postgres + Meili only).
 
 Open **http://localhost:5173**. The dev stack uses well-known secrets and sets `ALLOW_DEFAULT_SECRETS=true`, so it needs no `.env`. Its ports bind to `127.0.0.1` only, so other machines on the network cannot reach them. Web changes appear through Vite hot reload, and the API rebuilds and restarts when `crates/` or `migrations/` change. The first run compiles the API, so it takes a few minutes. `docker-compose.dev.yml` shares its project name and data volumes with `docker-compose.yml`, so run one at a time.
 
@@ -169,7 +171,7 @@ Open **http://localhost:5173**. The dev stack uses well-known secrets and sets `
 
 ```bash
 # Infra only
-docker compose -f deploy/docker/docker-compose.dev.yml up -d db meilisearch
+make db
 
 cp .env.example .env   # keeps ALLOW_DEFAULT_SECRETS=true for the dev secrets
 # Host → Compose Postgres is mapped to 5433:
