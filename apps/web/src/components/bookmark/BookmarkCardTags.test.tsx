@@ -20,6 +20,7 @@ vi.mock('@/hooks', () => ({
   useOwnerActions: () => ({ following: false, muted: false, blocking: false }),
   useApiImage: () => ({ src: undefined, failed: false }),
   useArchivesEnabled: () => true,
+  useDeleteArchives: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }))
 
 vi.mock('@/components/peek', () => ({

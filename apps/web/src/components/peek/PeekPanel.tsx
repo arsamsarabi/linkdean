@@ -8,9 +8,11 @@ import {
   IconExternalLink,
   IconMinus,
   IconPictureInPicture,
+  IconTrash,
   IconWindowMaximize,
   IconX,
 } from '@tabler/icons-react'
+import { REMOVE_ARCHIVE_LABEL, RemoveArchiveConfirm } from '@/components/archive'
 import { ARCHIVE_IFRAME_SANDBOX, archiveFileUrl, primaryArchiveFormat } from '@/lib'
 import type { ArchiveFormat } from '@/schemas'
 import { usePeekUi, type PeekMode, type PeekTarget } from '@/stores'
@@ -47,8 +49,14 @@ function PeekPanelChrome({ target, mode }: ChromeProps): ReactElement {
   const embedTimerRef = useRef<number | null>(null)
   const [liveFailed, setLiveFailed] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [removeArchiveOpen, setRemoveArchiveOpen] = useState(false)
 
   const archiveFormat = primaryArchiveFormat(target.archiveFormats ?? [])
+  const canRemoveArchive = !!target.archived && target.canWrite !== false
+
+  function clearPeekArchive(): void {
+    usePeekUi.setState((s) => (s.target ? { target: { ...s.target, archived: false, archiveFormats: [] } } : {}))
+  }
 
   useEffect(() => {
     embedTimerRef.current = window.setTimeout(() => {
@@ -174,7 +182,13 @@ function PeekPanelChrome({ target, mode }: ChromeProps): ReactElement {
       {mode === 'minimized' ? null : (
         <div className={styles.body}>
           {showArchive && archiveFormat ? (
-            <ArchivePeekBody bookmarkId={target.bookmarkId} format={archiveFormat} title={title} />
+            <ArchivePeekBody
+              bookmarkId={target.bookmarkId}
+              format={archiveFormat}
+              title={title}
+              canRemove={canRemoveArchive}
+              onRemove={() => setRemoveArchiveOpen(true)}
+            />
           ) : showFallback ? (
             <div className={styles.fallback}>
               {target.previewUrl ? (
@@ -200,6 +214,16 @@ function PeekPanelChrome({ target, mode }: ChromeProps): ReactElement {
                     leftSection={<IconArchive size={14} stroke={1.5} />}
                   >
                     Open archived copy
+                  </Button>
+                ) : null}
+                {canRemoveArchive ? (
+                  <Button
+                    color="red"
+                    variant="light"
+                    leftSection={<IconTrash size={14} stroke={1.5} />}
+                    onClick={() => setRemoveArchiveOpen(true)}
+                  >
+                    {REMOVE_ARCHIVE_LABEL}
                   </Button>
                 ) : null}
                 <Button
@@ -234,6 +258,12 @@ function PeekPanelChrome({ target, mode }: ChromeProps): ReactElement {
           )}
         </div>
       )}
+      <RemoveArchiveConfirm
+        bookmarkId={target.bookmarkId}
+        opened={removeArchiveOpen}
+        onClose={() => setRemoveArchiveOpen(false)}
+        onRemoved={clearPeekArchive}
+      />
     </div>
   )
 }
@@ -242,10 +272,14 @@ function ArchivePeekBody({
   bookmarkId,
   format,
   title,
+  canRemove,
+  onRemove,
 }: {
   bookmarkId: string
   format: ArchiveFormat
   title: string
+  canRemove: boolean
+  onRemove: () => void
 }): ReactElement {
   const src = archiveFileUrl(bookmarkId, format)
   return (
@@ -264,6 +298,11 @@ function ArchivePeekBody({
         >
           Open full archive
         </Button>
+        {canRemove ? (
+          <Button size="compact-xs" variant="subtle" color="red" onClick={onRemove}>
+            {REMOVE_ARCHIVE_LABEL}
+          </Button>
+        ) : null}
       </div>
       {format === 'pdf' ? (
         // No sandbox: it would stop the browser's PDF viewer. Same as ArchivePage.

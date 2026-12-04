@@ -3,7 +3,7 @@ import { Card, Checkbox, Group, Highlight, Pill, Spoiler, Stack, Text, Tooltip, 
 import { notifications } from '@mantine/notifications'
 import { IconExternalLink } from '@tabler/icons-react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArchiveDialog } from '@/components/archive'
+import { ArchiveDialog, RemoveArchiveConfirm } from '@/components/archive'
 import { useOpenPeek } from '@/components/peek'
 import { SocialDrawer } from '@/components/social'
 import { useArchivesEnabled, useOwnerActions, useRecordBookmarkOpen, useSaveBookmarkCopy } from '@/hooks'
@@ -70,6 +70,7 @@ export function BookmarkCard({
   const [socialOpen, setSocialOpen] = useState(false)
   const [blockOpen, setBlockOpen] = useState(false)
   const [archiveOpen, setArchiveOpen] = useState(false)
+  const [removeArchiveOpen, setRemoveArchiveOpen] = useState(false)
   const archived = hasArchive(b.archive)
   const candidates = useMemo(() => previewSrcCandidates(b), [b])
 
@@ -175,6 +176,9 @@ export function BookmarkCard({
       onPeek={canPeekBookmark(b) ? () => openPeek(b) : undefined}
       onArchive={archivesEnabled && canWrite && !b.deleted_at ? () => setArchiveOpen(true) : undefined}
       onOpenArchive={archived ? () => void navigate({ to: '/archive/$id', params: { id: b.id } }) : undefined}
+      onRemoveArchive={
+        archivesEnabled && canWrite && archived && !b.deleted_at ? () => setRemoveArchiveOpen(true) : undefined
+      }
     />
   )
 
@@ -300,6 +304,13 @@ export function BookmarkCard({
           onClose={() => setArchiveOpen(false)}
           ids={[b.id]}
           replaces={archived ? b.archive?.captured_at : null}
+        />
+      ) : null}
+      {canWrite ? (
+        <RemoveArchiveConfirm
+          bookmarkId={b.id}
+          opened={removeArchiveOpen}
+          onClose={() => setRemoveArchiveOpen(false)}
         />
       ) : null}
       {canFollowOwner ? (

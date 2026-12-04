@@ -1,9 +1,17 @@
 import { MantineProvider } from '@mantine/core'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePeekUi } from '@/stores'
 import { PEEK_IFRAME_SANDBOX, PeekPanel } from './PeekPanel'
+
+const del = vi.hoisted(() => ({ isPending: false, mutateAsync: vi.fn().mockResolvedValue({ ok: true }) }))
+
+vi.mock('@/hooks', async (orig) => ({
+  ...(await orig<typeof import('@/hooks')>()),
+  useDeleteArchives: () => del,
+}))
 
 vi.mock('@mantine/hooks', async (orig) => {
   const actual = await orig<typeof import('@mantine/hooks')>()
@@ -20,10 +28,13 @@ vi.mock('@mantine/hooks', async (orig) => {
 })
 
 function renderPeek() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <MantineProvider env="test">
-      <PeekPanel />
-    </MantineProvider>
+    <QueryClientProvider client={qc}>
+      <MantineProvider env="test">
+        <PeekPanel />
+      </MantineProvider>
+    </QueryClientProvider>
   )
 }
 
@@ -45,6 +56,7 @@ describe('PeekPanel', () => {
     usePeekUi.setState({ target: null, mode: 'open' })
     delete (globalThis as { __peekEsc?: () => void }).__peekEsc
     vi.useRealTimers()
+    vi.clearAllMocks()
   })
 
   it('renders a sandboxed iframe without same-origin or top navigation', () => {
@@ -117,6 +129,32 @@ describe('PeekPanel', () => {
     const archive = container.querySelector('iframe')
     expect(archive?.getAttribute('src')).toBe('/api/bookmarks/b1/archive/html')
     expect(archive?.getAttribute('title')).toBe('Archived copy: Example page')
+  })
+
+  it('offers Remove archive beside archive status and deletes on confirm', async () => {
+    usePeekUi.setState({
+      target: {
+        ...target,
+        archived: true,
+        archiveFormats: ['html'],
+        canWrite: true,
+      },
+      mode: 'open',
+    })
+    const { container } = renderPeek()
+    const live = container.querySelector('iframe')
+    Object.defineProperty(live, 'contentWindow', {
+      configurable: true,
+      get: () => ({ location: { href: 'about:blank' } }),
+    })
+    fireEvent.load(live!)
+    const dialog = screen.getByRole('dialog', { name: /peek: example page/i })
+    await userEvent.click(within(dialog).getByRole('button', { name: /remove archive/i }))
+    expect(screen.getByText(/remove archived copies of this bookmark\?/i)).toBeTruthy()
+    const confirm = screen.getAllByRole('button', { name: /^remove archive$/i }).at(-1)!
+    await userEvent.click(confirm)
+    expect(del.mutateAsync).toHaveBeenCalledWith('b1')
+    expect(usePeekUi.getState().target?.archived).toBe(false)
   })
 
   it('treats an opaque live load as unproven and times out into the archive', () => {

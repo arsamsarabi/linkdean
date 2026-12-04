@@ -15,6 +15,8 @@ export type PeekTarget = {
   archived?: boolean
   /** Formats available for same-origin archive embed after a live Peek fails. */
   archiveFormats?: ArchiveFormat[]
+  /** Viewer can mutate archives (Remove archive on Peek). */
+  canWrite?: boolean
 }
 
 function readMode(): PeekMode {
