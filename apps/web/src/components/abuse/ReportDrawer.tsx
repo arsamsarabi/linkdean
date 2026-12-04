@@ -81,8 +81,8 @@ export function ReportDrawer({ opened, onClose, targetType, targetId, subject }:
               onChange={(v) => setReason(v as AbuseReason)}
             >
               <Stack gap="xs" mt="xs">
-                {REPORT_REASONS.map((r) => (
-                  <Radio key={r.value} value={r.value} label={r.label} />
+                {REPORT_REASONS.map((r, i) => (
+                  <Radio key={r.value} value={r.value} label={r.label} data-autofocus={i === 0 || undefined} />
                 ))}
               </Stack>
             </Radio.Group>

@@ -93,6 +93,7 @@ export function BulkEditDrawer({
                   searchable
                   clearable
                   placeholder="Pick folders to add…"
+                  data-autofocus
                 />
                 <Button onClick={() => onApplyCategories(categoryIds)} disabled={pending || categoryIds.length === 0}>
                   Add categories

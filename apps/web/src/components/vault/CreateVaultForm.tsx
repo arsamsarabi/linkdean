@@ -29,7 +29,7 @@ export function CreateVaultForm(): ReactElement {
     <Paper p="lg" withBorder>
       <Stack>
         <Title order={4}>New vault</Title>
-        <TextInput label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} />
+        <TextInput label="Name" data-autofocus value={name} onChange={(e) => setName(e.currentTarget.value)} />
         <PasswordInput label="Passphrase" value={passphrase} onChange={(e) => setPassphrase(e.currentTarget.value)} />
         <PasswordInput label="Confirm passphrase" value={confirm} onChange={(e) => setConfirm(e.currentTarget.value)} />
         <Alert color="yellow" variant="light">

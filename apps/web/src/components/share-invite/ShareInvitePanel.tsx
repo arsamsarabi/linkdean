@@ -96,6 +96,7 @@ export function ShareInvitePanel({
         <TextInput
           label="Email"
           placeholder="user@example.com"
+          data-autofocus
           value={email}
           onChange={(e) => onEmailChange(e.currentTarget.value)}
         />
