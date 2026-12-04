@@ -8,8 +8,8 @@ use axum::Json;
 use linkdean_core::{
     CreateDashboard, CreateDashboardShare, CreateDashboardShareOutcome, DashboardShareView,
     DashboardSharesEnvelope, DashboardSummary, DashboardView, PatchDashboard,
-    PendingShareInviteView, PendingShareSubjectType, PutDashboardLayout, UpdateDashboardShare,
-    UpdatePendingShareInvite,
+    PendingShareInviteView, PendingShareSubjectType, PutDashboardHeaderMode, PutDashboardLayout,
+    UpdateDashboardShare, UpdatePendingShareInvite,
 };
 use linkdean_db::{self as db};
 use serde::Deserialize;
@@ -29,6 +29,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(list, create))
         .routes(routes!(get_default, put_default))
         .routes(routes!(get_one, put_one, patch_one, delete_one))
+        .routes(routes!(put_header_mode))
         .routes(routes!(list_shares, create_share))
         .routes(routes!(update_share, delete_share))
         .routes(routes!(update_pending_share, delete_pending_share))
@@ -201,6 +202,31 @@ async fn patch_one(
 ) -> ApiResult<Json<DashboardView>> {
     let keyring = state.vault_keyring(&vault_session, user.id).await;
     let view = db::patch_dashboard(&state.pool, user.id, id, req, &keyring).await?;
+    Ok(Json(view))
+}
+
+#[utoipa::path(
+    put,
+    operation_id = "dashboards_put_header_mode",
+    path = "/dashboards/{id}/header-mode",
+    tag = "dashboards",
+    params(("id" = Uuid, Path)),
+    responses(
+        (status = 200, description = "OK", body = DashboardView),
+        (status = "4XX", description = "Client error", body = crate::error::ErrorBody),
+        (status = "5XX", description = "Server error", body = crate::error::ErrorBody),
+    ),
+    security(("api_key" = []), ("session_cookie" = [])),
+)]
+async fn put_header_mode(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    vault_session: VaultSession,
+    Path(id): Path<Uuid>,
+    Json(req): Json<PutDashboardHeaderMode>,
+) -> ApiResult<Json<DashboardView>> {
+    let keyring = state.vault_keyring(&vault_session, user.id).await;
+    let view = db::put_dashboard_header_mode(&state.pool, user.id, id, &req.mode, &keyring).await?;
     Ok(Json(view))
 }
 
