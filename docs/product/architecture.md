@@ -142,13 +142,13 @@ Linkdean JSON is versioned (`EXPORT_VERSION` in `crates/core/src/import_export/m
 `deploy/docker/docker-compose.dev.yml` runs everything with live reload on `:5173`. `deploy/docker/docker-compose.yml` is the production stack and needs `POSTGRES_PASSWORD`, `MEILI_MASTER_KEY` and `SESSION_SECRET` (see [operations.md](../self-hosting/operations.md#production-deployment)). The dev stack uses published secrets with `ALLOW_DEFAULT_SECRETS=true`. Both use the same project name and volumes, so run one at a time.
 
 ```bash
-docker compose -f deploy/docker/docker-compose.dev.yml up --build
+make dev
 ```
 
 To run the API and web on the host instead:
 
 ```bash
-docker compose -f deploy/docker/docker-compose.dev.yml up -d db meilisearch
+make db
 cp .env.example .env   # DATABASE_URL → :5433; keeps ALLOW_DEFAULT_SECRETS=true
 cargo run -p linkdean-api
 cd apps/web && pnpm dev   # :5173 proxies /api → :8080
