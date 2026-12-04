@@ -1,7 +1,9 @@
 import { useState, type ReactElement } from 'react'
 import { Button, Checkbox, Divider, Group, Paper, Stack, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
+import { QueryErrorAlert } from '@/components'
 import { useBans, useLiftBans } from '@/hooks'
+import { SettingsSkeleton } from '@/pages/settings'
 import type { BanView } from '@/schemas'
 import { banEndLabel } from '@/services'
 import { BanEditModal } from './BanEditModal'
@@ -11,8 +13,8 @@ function label(ban: BanView): string {
   return ban.display_name?.trim() || ban.email
 }
 
-/** Active bans with bulk actions. Hidden while nobody is banned. */
-export function BannedUsersPanel(): ReactElement | null {
+/** Active bans with bulk actions, plus loading / empty / error states. */
+export function BannedUsersPanel(): ReactElement {
   const bans = useBans()
   const lift = useLiftBans()
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
@@ -39,7 +41,30 @@ export function BannedUsersPanel(): ReactElement | null {
     }
   }
 
-  if (rows.length === 0) return null
+  if (bans.isError) {
+    return (
+      <Paper p="xl" withBorder>
+        <QueryErrorAlert error={bans.error} onRetry={() => void bans.refetch()} />
+      </Paper>
+    )
+  }
+  if (bans.isLoading) {
+    return (
+      <Paper p="xl" withBorder>
+        <SettingsSkeleton />
+      </Paper>
+    )
+  }
+  if (rows.length === 0) {
+    return (
+      <Paper p="xl" withBorder>
+        <Text fw={500}>Banned users</Text>
+        <Text size="sm" c="dimmed">
+          No banned users.
+        </Text>
+      </Paper>
+    )
+  }
 
   return (
     <Paper p="xl" withBorder>

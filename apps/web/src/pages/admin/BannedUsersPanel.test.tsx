@@ -6,12 +6,22 @@ import { BannedUsersPanel } from './BannedUsersPanel'
 
 const hooks = vi.hoisted(() => ({
   bans: [] as unknown[],
+  isLoading: false,
+  isError: false,
+  error: null as Error | null,
+  refetch: vi.fn(),
   lift: vi.fn().mockResolvedValue({}),
   change: vi.fn().mockResolvedValue({}),
 }))
 
 vi.mock('@/hooks', () => ({
-  useBans: () => ({ data: { bans: hooks.bans } }),
+  useBans: () => ({
+    data: { bans: hooks.bans },
+    isLoading: hooks.isLoading,
+    isError: hooks.isError,
+    error: hooks.error,
+    refetch: hooks.refetch,
+  }),
   useLiftBans: () => ({ mutateAsync: hooks.lift, isPending: false }),
   useChangeBans: () => ({ mutateAsync: hooks.change, isPending: false }),
 }))
@@ -39,14 +49,35 @@ function renderPanel() {
 describe('BannedUsersPanel', () => {
   afterEach(() => {
     cleanup()
+    hooks.bans = []
+    hooks.isLoading = false
+    hooks.isError = false
+    hooks.error = null
     hooks.lift.mockClear()
     hooks.change.mockClear()
+    hooks.refetch.mockClear()
   })
 
-  it('stays hidden while nobody is banned', () => {
+  it('shows a loading skeleton while bans load', () => {
+    hooks.isLoading = true
+    const { container } = renderPanel()
+    expect(container.querySelector('.mantine-Skeleton-root, [class*="Skeleton"]')).toBeTruthy()
+  })
+
+  it('shows an empty state when nobody is banned', () => {
     hooks.bans = []
     renderPanel()
-    expect(screen.queryByText('Banned users')).toBeNull()
+    expect(screen.getByText('Banned users')).toBeTruthy()
+    expect(screen.getByText('No banned users.')).toBeTruthy()
+  })
+
+  it('shows an error with retry when the ban list fails', async () => {
+    hooks.isError = true
+    hooks.error = new Error('ban list down')
+    renderPanel()
+    expect(screen.getByText(/ban list down/i)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: /^retry$/i }))
+    expect(hooks.refetch).toHaveBeenCalled()
   })
 
   it('unbans only the selected accounts', async () => {
