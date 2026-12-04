@@ -79,7 +79,8 @@ mod tests {
     use tower::ServiceExt;
     use uuid::Uuid;
 
-    /// `claim_next_archive` is global; parallel MCP archive tests must not steal each other's queue.
+    /// `claim_next_archive` is global. This mutex only helps within one process; nextest runs each
+    /// test in its own process, so archive MCP tests are also in `db-global-state` in nextest.toml.
     static ARCHIVE_QUEUE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
     async fn state() -> Option<(AppState, std::path::PathBuf)> {
