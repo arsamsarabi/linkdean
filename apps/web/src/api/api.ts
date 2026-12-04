@@ -1162,6 +1162,9 @@ export const api = {
   patchDashboard: (id: string, body: PatchDashboard): Promise<Dashboard> =>
     req(`/dashboards/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, dashboardSchema),
 
+  putDashboardHeaderMode: (id: string, mode: 'comfortable' | 'compact'): Promise<Dashboard> =>
+    req(`/dashboards/${id}/header-mode`, { method: 'PUT', body: JSON.stringify({ mode }) }, dashboardSchema),
+
   deleteDashboard: (id: string): Promise<DashboardSummary[]> =>
     req(`/dashboards/${id}`, { method: 'DELETE' }, dashboardSummariesSchema),
 

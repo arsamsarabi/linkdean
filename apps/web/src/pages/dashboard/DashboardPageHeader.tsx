@@ -1,8 +1,12 @@
-import { useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { ActionIcon, Badge, Button, CloseButton, Group, Menu, Select, Stack, Text, TextInput } from '@mantine/core'
+import { notifications } from '@mantine/notifications'
 import {
+  IconCheck,
   IconDeviceFloppy,
   IconDotsVertical,
+  IconLayoutNavbar,
+  IconLayoutNavbarCollapse,
   IconMessageCircle,
   IconPencil,
   IconPin,
@@ -13,7 +17,8 @@ import {
   IconX,
 } from '@tabler/icons-react'
 import { ShareBadge } from '@/components'
-import type { Dashboard } from '@/schemas'
+import { usePutDashboardHeaderMode } from '@/hooks'
+import type { Dashboard, DashboardHeaderMode } from '@/schemas'
 import { dashboardStats, greeting, type DashboardDraft } from '@/services'
 import styles from './DashboardHero.module.css'
 import { DashboardStatsRow } from './DashboardStatsRow'
@@ -78,9 +83,64 @@ export function DashboardPageHeader({
 }: Props): ReactElement {
   const [today] = useState(() => new Date())
   const date = today.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+  const headerMode: DashboardHeaderMode = view.header_mode ?? 'comfortable'
+  const putHeader = usePutDashboardHeaderMode()
+  const sentinelRef = useRef<HTMLDivElement | null>(null)
+  const [scrolledAway, setScrolledAway] = useState(false)
+  const showGreeting = !draft && headerMode === 'comfortable' && !scrolledAway
+  const showStats = !draft && headerMode === 'comfortable' && !scrolledAway
+  const heroGap = draft || headerMode === 'compact' || scrolledAway ? 'md' : 'lg'
+
+  useEffect(() => {
+    if (draft || headerMode !== 'comfortable') {
+      setScrolledAway(false)
+      return
+    }
+    const el = sentinelRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const obs = new IntersectionObserver(([entry]) => setScrolledAway(!entry?.isIntersecting), {
+      root: null,
+      threshold: 0,
+    })
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [draft, headerMode, activeId])
+
+  function setMode(mode: DashboardHeaderMode): void {
+    if (mode === headerMode) return
+    putHeader.mutate(
+      { id: activeId, mode },
+      {
+        onError: (err) => notifications.show({ color: 'red', message: String(err) }),
+      }
+    )
+  }
+
+  const filterField = (
+    <TextInput
+      aria-label="Filter this dashboard"
+      placeholder="Filter this dashboard by title, site or tag"
+      leftSection={<IconSearch {...iconSm} />}
+      value={filter}
+      onChange={(e) => onFilterChange(e.currentTarget.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && filter) {
+          e.stopPropagation()
+          onFilterChange('')
+        }
+      }}
+      rightSection={
+        filter ? <CloseButton size="sm" aria-label="Clear filter" onClick={() => onFilterChange('')} /> : null
+      }
+      radius="md"
+      size="md"
+    />
+  )
+
   return (
-    <Stack className={styles.hero} gap="lg">
-      {!draft ? (
+    <Stack className={styles.hero} gap={heroGap}>
+      {!draft ? <div ref={sentinelRef} className={styles.scrollSentinel} aria-hidden /> : null}
+      {showGreeting ? (
         <Stack gap={4}>
           <Text className={styles.eyebrow}>{date}</Text>
           <Text className={styles.greeting}>
@@ -125,7 +185,7 @@ export function DashboardPageHeader({
             />
           ) : null}
           {!draft ? (
-            <Menu shadow="md" width={200} position="bottom-end" withinPortal>
+            <Menu shadow="md" width={220} position="bottom-end" withinPortal>
               <Menu.Target>
                 <ActionIcon variant="default" size={36} aria-label="Dashboard actions">
                   <IconDotsVertical size={16} stroke={1.5} />
@@ -155,6 +215,24 @@ export function DashboardPageHeader({
                   disabled={isPinned || pinPending}
                 >
                   {isPinned ? 'Already default' : 'Set as default'}
+                </Menu.Item>
+                <Menu.Divider />
+                <Menu.Label>Header</Menu.Label>
+                <Menu.Item
+                  leftSection={<IconLayoutNavbar size={14} stroke={1.5} />}
+                  rightSection={headerMode === 'comfortable' ? <IconCheck size={14} stroke={1.5} /> : undefined}
+                  disabled={putHeader.isPending}
+                  onClick={() => setMode('comfortable')}
+                >
+                  Comfortable
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={<IconLayoutNavbarCollapse size={14} stroke={1.5} />}
+                  rightSection={headerMode === 'compact' ? <IconCheck size={14} stroke={1.5} /> : undefined}
+                  disabled={putHeader.isPending}
+                  onClick={() => setMode('compact')}
+                >
+                  Compact
                 </Menu.Item>
                 {isOwner ? (
                   <>
@@ -194,25 +272,10 @@ export function DashboardPageHeader({
         </Text>
       ) : (
         <>
-          <DashboardStatsRow stats={dashboardStats(view.sections, today.getTime())} />
-          <TextInput
-            aria-label="Filter this dashboard"
-            placeholder="Filter this dashboard by title, site or tag"
-            leftSection={<IconSearch {...iconSm} />}
-            value={filter}
-            onChange={(e) => onFilterChange(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && filter) {
-                e.stopPropagation()
-                onFilterChange('')
-              }
-            }}
-            rightSection={
-              filter ? <CloseButton size="sm" aria-label="Clear filter" onClick={() => onFilterChange('')} /> : null
-            }
-            radius="md"
-            size="md"
-          />
+          {showStats ? (
+            <DashboardStatsRow stats={dashboardStats(view.sections, today.getTime())} variant="line" />
+          ) : null}
+          {filterField}
         </>
       )}
     </Stack>

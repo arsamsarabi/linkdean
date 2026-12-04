@@ -63,6 +63,8 @@ export const dashboardSectionSchema = z
   })
   .extend(dashboardSectionSettingsSchema.shape)
 
+export const dashboardHeaderModeSchema = z.enum(['comfortable', 'compact'])
+
 export const dashboardSchema = z.object({
   id: z.string(),
   owner_user_id: z.string(),
@@ -74,6 +76,7 @@ export const dashboardSchema = z.object({
   shared_with: z.array(z.string()).default([]),
   owner_display_name: z.string().nullish(),
   deleted_at: z.string().nullish(),
+  header_mode: dashboardHeaderModeSchema.default('comfortable'),
   created_at: z.string(),
   updated_at: z.string(),
 })
@@ -148,6 +151,7 @@ export type DashboardSectionLayout = z.infer<typeof dashboardSectionLayoutSchema
 export type DashboardSectionSource = z.infer<typeof dashboardSectionSourceSchema>
 export type DashboardSectionSettings = z.infer<typeof dashboardSectionSettingsSchema>
 export type Dashboard = z.infer<typeof dashboardSchema>
+export type DashboardHeaderMode = z.infer<typeof dashboardHeaderModeSchema>
 export type DashboardSummary = z.infer<typeof dashboardSummarySchema>
 export type DashboardShare = z.infer<typeof dashboardShareSchema>
 export type DashboardSharesEnvelope = z.infer<typeof dashboardSharesEnvelopeSchema>
