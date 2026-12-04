@@ -90,7 +90,8 @@ describe('DashboardBoardEditor', () => {
     expect(within(daily).getByText('Medium')).toBeTruthy()
     expect(within(daily).getByText('Alpha')).toBeTruthy()
     expect(within(daily).getByText('Beta')).toBeTruthy()
-    expect(within(daily).getByRole('button', { name: 'Edit bookmarks' })).toBeTruthy()
+    expect(within(daily).getByRole('button', { name: 'Move bookmark “Alpha”' })).toBeTruthy()
+    expect(within(daily).getByRole('button', { name: 'Add' })).toBeTruthy()
   })
 
   it('shows each section size in columns by rows', () => {
@@ -116,9 +117,11 @@ describe('DashboardBoardEditor', () => {
     expect(placed.get('p')!.y).toBe(8)
   })
 
-  it('opens bookmark settings from the preview and removes a section', async () => {
+  it('opens bookmark settings from Add and removes a section', async () => {
     const h = renderEditor()
-    await userEvent.click(screen.getByRole('button', { name: 'Edit bookmarks' }))
+    await userEvent.click(
+      within(screen.getByRole('region', { name: 'Section “Daily”' })).getByRole('button', { name: 'Add' })
+    )
     expect(await screen.findByRole('dialog', { name: 'Pinned section' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Remove “New”' }))
     expect(h.onRemoveSection).toHaveBeenCalledWith(1)
@@ -138,5 +141,16 @@ describe('DashboardBoardEditor', () => {
     const latest = await screen.findByRole('menuitem', { name: /Latest/ })
     expect(latest).toHaveProperty('disabled', true)
     expect(screen.getByRole('menuitem', { name: /Pinned/ })).toHaveProperty('disabled', false)
+  })
+
+  it('exposes drag handles for every pinned bookmark so order can change in edit layout', () => {
+    renderEditor()
+    const daily = screen.getByRole('region', { name: 'Section “Daily”' })
+    expect(within(daily).getByRole('button', { name: 'Move bookmark “Alpha”' })).toBeTruthy()
+    expect(within(daily).getByRole('button', { name: 'Move bookmark “Beta”' })).toBeTruthy()
+    // Self-filling sections stay rule-ordered — no pin handles.
+    expect(
+      within(screen.getByRole('region', { name: 'Section “New”' })).queryByRole('button', { name: /Move bookmark/ })
+    ).toBeNull()
   })
 })
