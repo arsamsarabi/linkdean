@@ -1709,6 +1709,10 @@
               "null"
             ]
           },
+          "header_mode": {
+            "description": "Viewer preference: `comfortable` (default) or `compact`.",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -3193,6 +3197,18 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "PutDashboardHeaderMode": {
+        "properties": {
+          "mode": {
+            "description": "`comfortable` or `compact`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
         ],
         "type": "object"
       },
@@ -10640,6 +10656,75 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PutDashboardLayout"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          },
+          {
+            "session_cookie": []
+          }
+        ],
+        "tags": [
+          "dashboards"
+        ]
+      }
+    },
+    "/dashboards/{id}/header-mode": {
+      "put": {
+        "operationId": "dashboards_put_header_mode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutDashboardHeaderMode"
               }
             }
           },
