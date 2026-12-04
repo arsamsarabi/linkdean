@@ -24,7 +24,12 @@ pub async fn get_header_mode(pool: &PgPool, user_id: Uuid, dashboard_id: Uuid) -
 }
 
 /// Upsert the viewer's header mode. `mode` must be comfortable or compact.
-pub async fn upsert_header_mode(pool: &PgPool, user_id: Uuid, dashboard_id: Uuid, mode: &str) -> Result<String> {
+pub async fn upsert_header_mode(
+    pool: &PgPool,
+    user_id: Uuid,
+    dashboard_id: Uuid,
+    mode: &str,
+) -> Result<String> {
     if mode != HEADER_MODE_COMFORTABLE && mode != HEADER_MODE_COMPACT {
         return Err(Error::msg("header mode must be comfortable or compact"));
     }

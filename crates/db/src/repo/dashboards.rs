@@ -339,7 +339,8 @@ async fn load_dashboard_view(
         super::users::owner_display_name_for_viewer(pool, dash.owner_user_id, user_id).await?
     };
 
-    let header_mode = super::dashboard_header_prefs::get_header_mode(pool, user_id, dash.id).await?;
+    let header_mode =
+        super::dashboard_header_prefs::get_header_mode(pool, user_id, dash.id).await?;
 
     Ok(DashboardView {
         id: dash.id,
