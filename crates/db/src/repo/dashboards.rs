@@ -339,6 +339,9 @@ async fn load_dashboard_view(
         super::users::owner_display_name_for_viewer(pool, dash.owner_user_id, user_id).await?
     };
 
+    let header_mode =
+        super::dashboard_header_prefs::get_header_mode(pool, user_id, dash.id).await?;
+
     Ok(DashboardView {
         id: dash.id,
         owner_user_id: dash.owner_user_id,
@@ -351,9 +354,23 @@ async fn load_dashboard_view(
         shared_with,
         owner_display_name,
         deleted_at: dash.deleted_at,
+        header_mode,
         created_at: dash.created_at,
         updated_at: dash.updated_at,
     })
+}
+
+/// Set the viewer's header mode when they can read the dashboard; returns the refreshed view.
+pub async fn put_dashboard_header_mode(
+    pool: &PgPool,
+    user_id: Uuid,
+    id: Uuid,
+    mode: &str,
+    keyring: &VaultKeyring,
+) -> Result<DashboardView> {
+    require_dashboard_read(pool, user_id, id).await?;
+    super::dashboard_header_prefs::upsert_header_mode(pool, user_id, id, mode).await?;
+    get_dashboard(pool, user_id, id, keyring).await
 }
 
 pub async fn create_dashboard(

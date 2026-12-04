@@ -1849,6 +1849,10 @@ pub struct DashboardSectionView {
     pub items: Vec<DashboardItemView>,
 }
 
+fn default_header_mode() -> String {
+    "comfortable".into()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct DashboardView {
     pub id: Uuid,
@@ -1869,8 +1873,17 @@ pub struct DashboardView {
     pub owner_display_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deleted_at: Option<DateTime<Utc>>,
+    /// Viewer preference: `comfortable` (default) or `compact`.
+    #[serde(default = "default_header_mode")]
+    pub header_mode: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct PutDashboardHeaderMode {
+    /// `comfortable` or `compact`.
+    pub mode: String,
 }
 
 /// Lightweight row for switchers / settings (no sections).

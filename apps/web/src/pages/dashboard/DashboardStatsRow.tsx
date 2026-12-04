@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import { SimpleGrid, Text } from '@mantine/core'
 import { IconBookmarkPlus, IconBookmarks, IconEyeCheck, IconMail, IconStar } from '@tabler/icons-react'
-import type { DashboardStats } from '@/services'
+import { dashboardStatsLine, type DashboardStats } from '@/services'
 import styles from './DashboardHero.module.css'
 
 type Stat = { label: string; value: number; color: string; icon: ReactNode }
@@ -23,8 +23,22 @@ function StatTile({ label, value, color, icon }: Stat): ReactElement {
   )
 }
 
-/** This dashboard at a glance: counts over the distinct bookmarks it shows. */
-export function DashboardStatsRow({ stats }: { stats: DashboardStats }): ReactElement {
+/** This dashboard at a glance: one-line summary (default) or the older tile grid. */
+export function DashboardStatsRow({
+  stats,
+  variant = 'line',
+}: {
+  stats: DashboardStats
+  variant?: 'line' | 'tiles'
+}): ReactElement {
+  if (variant === 'line') {
+    return (
+      <Text size="sm" c="dimmed" aria-label="This dashboard at a glance">
+        {dashboardStatsLine(stats)}
+      </Text>
+    )
+  }
+
   const items: Stat[] = [
     {
       label: stats.bookmarks === 1 ? 'Bookmark here' : 'Bookmarks here',

@@ -82,6 +82,22 @@ export function usePatchDashboard(): UseMutationResult<Dashboard, Error, { id: s
   })
 }
 
+export function usePutDashboardHeaderMode(): UseMutationResult<
+  Dashboard,
+  Error,
+  { id: string; mode: 'comfortable' | 'compact' }
+> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, mode }) => api.putDashboardHeaderMode(id, mode),
+    onSuccess: (data) => {
+      invalidateDashboards(qc)
+      qc.setQueryData(['dashboard', data.id], data)
+      if (data.is_default) qc.setQueryData(['dashboard', 'default'], data)
+    },
+  })
+}
+
 export function useDeleteDashboard(): UseMutationResult<DashboardSummary[], Error, string> {
   const qc = useQueryClient()
   return useMutation({

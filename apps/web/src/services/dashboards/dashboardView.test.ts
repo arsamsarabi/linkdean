@@ -3,6 +3,7 @@ import type { Bookmark, Dashboard, DashboardSection } from '@/schemas'
 import { defaultSectionSettings } from './dashboardDraft'
 import {
   dashboardStats,
+  dashboardStatsLine,
   filterSections,
   greeting,
   isNew,
@@ -148,5 +149,17 @@ describe('dashboardStats', () => {
       openedToday: 1,
     })
     expect(dashboardStats([], NOW).bookmarks).toBe(0)
+  })
+
+  it('formats a one-line summary', () => {
+    expect(
+      dashboardStatsLine({
+        bookmarks: 13,
+        addedThisWeek: 11,
+        unread: 0,
+        favorites: 0,
+        openedToday: 2,
+      })
+    ).toBe('13 bookmarks · +11 this week · 0 unread · 0 favorites · 2 opened (24h)')
   })
 })

@@ -19,6 +19,36 @@ const folders = vi.hoisted(() => [
   { id: 'f2', name: 'Fonts', parent_id: 'f1', is_hidden: false, is_vault: false, access: 'owner', shared_out: false },
   { id: 'f3', name: 'From Ana', parent_id: null, is_hidden: false, is_vault: false, access: 'read', shared_out: false },
   { id: 'v1', name: 'Secret', parent_id: null, is_hidden: false, is_vault: true, access: 'owner', shared_out: false },
+  // Deep path for the sliding window: Work → Clients → Acme → 2024 → Q1
+  { id: 'work', name: 'Work', parent_id: null, is_hidden: false, is_vault: false, access: 'owner', shared_out: false },
+  {
+    id: 'clients',
+    name: 'Clients',
+    parent_id: 'work',
+    is_hidden: false,
+    is_vault: false,
+    access: 'owner',
+    shared_out: false,
+  },
+  {
+    id: 'acme',
+    name: 'Acme',
+    parent_id: 'clients',
+    is_hidden: false,
+    is_vault: false,
+    access: 'owner',
+    shared_out: false,
+  },
+  {
+    id: 'y2024',
+    name: '2024',
+    parent_id: 'acme',
+    is_hidden: false,
+    is_vault: false,
+    access: 'owner',
+    shared_out: false,
+  },
+  { id: 'q1', name: 'Q1', parent_id: 'y2024', is_hidden: false, is_vault: false, access: 'owner', shared_out: false },
 ])
 
 const unsorted = vi.hoisted(() => ({ count: 0 }))
@@ -117,9 +147,8 @@ describe('AppSidebar', () => {
     expect(useShellUi.getState().navOpen).toBe(false)
   })
 
-  it('lists folders with Unsorted first, nests children, and leaves vault folders out', async () => {
+  it('lists folders with Unsorted first, nests children, and leaves vault folders out', () => {
     renderSidebar({ pathname: '/library', search: { folder: 'f2' } })
-    await userEvent.click(screen.getByRole('button', { name: 'Folders' }))
     expect(screen.getByRole('link', { name: 'Unsorted' }).getAttribute('href')).toBe(
       '/library?folder=uncategorized&category=uncategorized'
     )
@@ -132,10 +161,9 @@ describe('AppSidebar', () => {
     expect(screen.getByRole('link', { name: 'Library' }).hasAttribute('data-active')).toBe(false)
   })
 
-  it('shows how many bookmarks wait in Unsorted', async () => {
+  it('shows how many bookmarks wait in Unsorted', () => {
     unsorted.count = 4
     renderSidebar({ pathname: '/library' })
-    await userEvent.click(screen.getByRole('button', { name: 'Folders' }))
     expect(screen.getByRole('link', { name: /^Unsorted.*4 unsorted$/ })).toBeTruthy()
     unsorted.count = 0
   })
@@ -161,17 +189,23 @@ describe('AppSidebar', () => {
     expect(screen.getByLabelText('1 invites waiting')).toBeTruthy()
   })
 
-  it('starts collapsed, showing recent folders and the open one', () => {
+  it('always shows the folder filter and never a Show-all recent list', () => {
     renderSidebar({ pathname: '/library', search: { folder: 'f2' } })
-    expect(screen.getByRole('button', { name: 'Folders' }).getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getByRole('searchbox', { name: 'Filter folders' })).toBeTruthy()
+    expect(screen.queryByText(/Show all \d+ folders/)).toBeNull()
     expect(screen.getByRole('link', { name: 'Unsorted' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Fonts' }).hasAttribute('data-active')).toBe(true)
-    expect(screen.queryByRole('searchbox', { name: 'Filter folders' })).toBeNull()
   })
 
-  it('filters folders by name when expanded', async () => {
+  it('slides deep folders and offers back to the parent window', () => {
+    renderSidebar({ pathname: '/library', search: { folder: 'q1' } })
+    expect(screen.getByRole('button', { name: 'Back to Work' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Q1' }).hasAttribute('data-active')).toBe(true)
+    expect(screen.queryByRole('link', { name: 'Work' })).toBeNull()
+  })
+
+  it('filters folders by name', async () => {
     renderSidebar()
-    await userEvent.click(screen.getByRole('button', { name: 'Folders' }))
     expect(screen.getByRole('searchbox', { name: 'Filter folders' }).getAttribute('autocomplete')).toBe('off')
     await userEvent.type(screen.getByRole('searchbox', { name: 'Filter folders' }), 'fon')
     expect(screen.getByRole('link', { name: /Fonts/ }).getAttribute('href')).toBe('/library?folder=f2')
@@ -201,7 +235,7 @@ describe('AppSidebar', () => {
   it('keeps Library health and folder sections when expanded', () => {
     renderSidebar()
     expect(screen.getByText('Library health')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Folders' })).toBeTruthy()
+    expect(screen.getByText('Folders')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Broken links' })).toBeTruthy()
   })
 })

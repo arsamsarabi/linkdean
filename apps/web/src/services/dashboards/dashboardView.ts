@@ -167,3 +167,15 @@ export function dashboardStats(sections: Pick<DashboardSection, 'items'>[], now:
     openedToday: items.filter((i) => within(i.last_opened_at, DAY)).length,
   }
 }
+
+/** One-line summary for the Comfortable dashboard header. */
+export function dashboardStatsLine(stats: DashboardStats): string {
+  const bookmarks = `${stats.bookmarks} ${stats.bookmarks === 1 ? 'bookmark' : 'bookmarks'}`
+  return [
+    bookmarks,
+    `+${stats.addedThisWeek} this week`,
+    `${stats.unread} unread`,
+    `${stats.favorites} favorites`,
+    `${stats.openedToday} opened (24h)`,
+  ].join(' · ')
+}
