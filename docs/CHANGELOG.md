@@ -4,6 +4,11 @@ Every release cuts a section: on release, rename `[Unreleased]` to the new versi
 
 ## [Unreleased]
 
+### Changed
+
+- **Sidebar Folders** always show the tree with a filter (no recent-only collapse): sliding three-level window, **‹ Parent**, sibling **Show more**, and custom folder icons.
+- **Dashboard header** is denser by default (one-line stats) with per-viewer **Comfortable** / **Compact** modes; Comfortable collapses greeting and stats while scrolling.
+
 ## [1.0.1] - 2026-12-04
 
 ### Added
