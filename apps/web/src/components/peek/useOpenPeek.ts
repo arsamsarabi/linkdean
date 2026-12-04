@@ -34,6 +34,7 @@ export function useOpenPeek(): (b: PeekableBookmark) => void {
         description: b.description,
         previewUrl: bookmarkPreviewSrc(b) ?? null,
         archived: hasArchive(b.archive),
+        archiveFormats: b.archive?.formats ?? [],
       })
     },
     [open, recordOpen]

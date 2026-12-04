@@ -11,7 +11,8 @@ import {
   IconWindowMaximize,
   IconX,
 } from '@tabler/icons-react'
-import { Link } from '@tanstack/react-router'
+import { ARCHIVE_IFRAME_SANDBOX, archiveFileUrl, primaryArchiveFormat } from '@/lib'
+import type { ArchiveFormat } from '@/schemas'
 import { usePeekUi, type PeekMode, type PeekTarget } from '@/stores'
 import styles from './PeekPanel.module.css'
 
@@ -44,14 +45,16 @@ function PeekPanelChrome({ target, mode }: ChromeProps): ReactElement {
   const restore = usePeekUi((s) => s.restore)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const embedTimerRef = useRef<number | null>(null)
-  const [frameBlocked, setFrameBlocked] = useState(false)
+  const [liveFailed, setLiveFailed] = useState(false)
   const [loading, setLoading] = useState(true)
+
+  const archiveFormat = primaryArchiveFormat(target.archiveFormats ?? [])
 
   useEffect(() => {
     embedTimerRef.current = window.setTimeout(() => {
       embedTimerRef.current = null
       setLoading(false)
-      setFrameBlocked(true)
+      setLiveFailed(true)
     }, EMBED_TIMEOUT_MS)
     return () => {
       if (embedTimerRef.current != null) {
@@ -68,6 +71,12 @@ function PeekPanelChrome({ target, mode }: ChromeProps): ReactElement {
     }
   }
 
+  function markLiveFailed(): void {
+    clearEmbedTimer()
+    setLiveFailed(true)
+    setLoading(false)
+  }
+
   function onFrameLoad(): void {
     const frame = iframeRef.current
     if (!frame) return
@@ -75,17 +84,17 @@ function PeekPanelChrome({ target, mode }: ChromeProps): ReactElement {
       const href = frame.contentWindow?.location.href
       // about:blank after a load usually means the browser refused the embed.
       if (!href || href === 'about:blank') {
-        clearEmbedTimer()
-        setFrameBlocked(true)
-        setLoading(false)
+        markLiveFailed()
         return
       }
+      // Readable non-blank href: live embed succeeded.
+      clearEmbedTimer()
+      setLiveFailed(false)
+      setLoading(false)
     } catch {
-      // Cross-origin content loaded: embed succeeded.
+      // Opaque cross-origin (or error page): cannot prove success; leave the fail timer running.
+      setLoading(false)
     }
-    clearEmbedTimer()
-    setFrameBlocked(false)
-    setLoading(false)
   }
 
   function openInNewTab(): void {
@@ -103,6 +112,8 @@ function PeekPanelChrome({ target, mode }: ChromeProps): ReactElement {
     mode === 'maximized' ? styles.panelMaximized : mode === 'minimized' ? styles.panelMinimized : styles.panelOpen
 
   const title = target.title.trim() || 'Untitled'
+  const showArchive = liveFailed && archiveFormat != null
+  const showFallback = liveFailed && archiveFormat == null
 
   return (
     <div
@@ -162,7 +173,9 @@ function PeekPanelChrome({ target, mode }: ChromeProps): ReactElement {
 
       {mode === 'minimized' ? null : (
         <div className={styles.body}>
-          {frameBlocked ? (
+          {showArchive && archiveFormat ? (
+            <ArchivePeekBody bookmarkId={target.bookmarkId} format={archiveFormat} title={title} />
+          ) : showFallback ? (
             <div className={styles.fallback}>
               {target.previewUrl ? (
                 <div className={styles.fallbackPreview}>
@@ -182,8 +195,8 @@ function PeekPanelChrome({ target, mode }: ChromeProps): ReactElement {
               <Group gap="xs" justify="center">
                 {target.archived ? (
                   <Button
-                    component={Link}
-                    to={`/archive/${target.bookmarkId}`}
+                    component="a"
+                    href={`/archive/${target.bookmarkId}`}
                     leftSection={<IconArchive size={14} stroke={1.5} />}
                   >
                     Open archived copy
@@ -220,6 +233,49 @@ function PeekPanelChrome({ target, mode }: ChromeProps): ReactElement {
             </>
           )}
         </div>
+      )}
+    </div>
+  )
+}
+
+function ArchivePeekBody({
+  bookmarkId,
+  format,
+  title,
+}: {
+  bookmarkId: string
+  format: ArchiveFormat
+  title: string
+}): ReactElement {
+  const src = archiveFileUrl(bookmarkId, format)
+  return (
+    <div className={styles.archiveWrap}>
+      <div className={styles.archiveBanner} role="status">
+        <IconArchive size={14} stroke={1.5} aria-hidden />
+        <Text size="xs" fw={600}>
+          Archived copy
+        </Text>
+        <Button
+          component="a"
+          href={`/archive/${bookmarkId}`}
+          size="compact-xs"
+          variant="subtle"
+          className={styles.archiveBannerLink}
+        >
+          Open full archive
+        </Button>
+      </div>
+      {format === 'pdf' ? (
+        // No sandbox: it would stop the browser's PDF viewer. Same as ArchivePage.
+        <iframe className={styles.frame} title={`Archived PDF: ${title}`} src={src} />
+      ) : (
+        <iframe
+          className={styles.frame}
+          title={`Archived copy: ${title}`}
+          src={src}
+          sandbox={ARCHIVE_IFRAME_SANDBOX}
+          referrerPolicy="no-referrer"
+        />
       )}
     </div>
   )

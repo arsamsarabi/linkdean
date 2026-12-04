@@ -120,3 +120,30 @@
   background: color-mix(in srgb, var(--mantine-color-body) 70%, transparent);
   pointer-events: none;
 }
+
+.archiveWrap {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.archiveBanner {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  background: color-mix(in srgb, var(--mantine-color-default-hover) 80%, var(--mantine-color-body));
+  color: var(--mantine-color-dimmed);
+}
+
+.archiveBannerLink {
+  margin-left: auto;
+}
+
+.archiveWrap .frame {
+  flex: 1;
+  min-height: 0;
+}

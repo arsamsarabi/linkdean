@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { ArchiveFormat } from '@/schemas'
 
 const PEEK_MODE_KEY = 'linkdean-peek-mode'
 
@@ -12,6 +13,8 @@ export type PeekTarget = {
   previewUrl?: string | null
   /** A copy is archived: the fallback offers it when the site refuses the frame. */
   archived?: boolean
+  /** Formats available for same-origin archive embed after a live Peek fails. */
+  archiveFormats?: ArchiveFormat[]
 }
 
 function readMode(): PeekMode {
