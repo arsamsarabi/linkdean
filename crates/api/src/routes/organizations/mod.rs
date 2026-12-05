@@ -247,9 +247,8 @@ async fn remove_member(
     path = "/organizations/{id}/teams",
     tag = "organizations",
     params(("id" = Uuid, Path)),
-    request_body = CreateTeam,
     responses(
-        (status = 200, description = "OK", body = TeamView),
+        (status = 200, description = "OK", body = Vec<TeamView>),
         (status = "4XX", description = "Client error", body = crate::error::ErrorBody),
         (status = "5XX", description = "Server error", body = crate::error::ErrorBody),
     ),
@@ -271,6 +270,7 @@ async fn list_teams(
     path = "/organizations/{id}/teams",
     tag = "organizations",
     params(("id" = Uuid, Path)),
+    request_body = CreateTeam,
     responses(
         (status = 200, description = "OK", body = TeamView),
         (status = "4XX", description = "Client error", body = crate::error::ErrorBody),
