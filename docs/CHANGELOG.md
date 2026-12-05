@@ -4,10 +4,22 @@ Every release cuts a section: on release, rename `[Unreleased]` to the new versi
 
 ## [Unreleased]
 
+### Added
+
+- **Remove archive** on the bookmark menu, Peek and the drawer Archive section (confirm then delete copies).
+- **Pinned section reorder** in Edit layout: drag grips (or keyboard) to change bookmark order; save keeps it.
+
 ### Changed
 
 - **Sidebar Folders** always show the tree with a filter (no recent-only collapse): sliding three-level window, **‹ Parent**, sibling **Show more**, and custom folder icons.
 - **Dashboard header** is denser by default (one-line stats) with per-viewer **Comfortable** / **Compact** modes; Comfortable collapses greeting and stats while scrolling.
+- Admin **Reindex search** copy explains the action in plain language.
+- Opening forms focus the first field (bookmark URL and other audited drawers/modals).
+
+### Fixed
+
+- Admin **Bans** tab shows loading, empty and error states instead of disappearing when nobody is banned.
+- Edit layout always shows pin drag handles so reorder works when a pinned section already has bookmarks.
 
 ## [1.0.1] - 2026-12-04
 

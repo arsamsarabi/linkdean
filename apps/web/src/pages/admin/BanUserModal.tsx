@@ -37,6 +37,7 @@ export function BanUserModal({ user, onClose }: Props): ReactElement {
           required
           rows={3}
           maxLength={MAX_BAN_REASON}
+          data-autofocus
           value={reason}
           onChange={(e) => setReason(e.currentTarget.value)}
         />

@@ -20,6 +20,7 @@ vi.mock('@/hooks', () => ({
   useOwnerActions: () => ({ following: false, muted: false, blocking: false }),
   useApiImage: () => ({ src: undefined, failed: false }),
   useArchivesEnabled: () => true,
+  useDeleteArchives: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }))
 
 vi.mock('@/components/peek', () => ({
@@ -81,5 +82,23 @@ describe('BookmarkCard row layout', () => {
     renderRow({ bookmark: { ...bookmark, is_vault: true } })
     await userEvent.click(screen.getByRole('button', { name: /actions|menu|more/i }))
     expect(screen.queryByRole('menuitem', { name: /^peek$/i })).toBeNull()
+  })
+
+  it('offers Remove archive when the bookmark has a stored copy', async () => {
+    renderRow({
+      bookmark: {
+        ...bookmark,
+        archive: { formats: ['html'], pending: false, failed: false, captured_at: '2026-11-03T10:00:00Z' },
+      },
+    })
+    await userEvent.click(screen.getByRole('button', { name: /actions|menu|more/i }))
+    expect(await screen.findByRole('menuitem', { name: /remove archive/i })).toBeTruthy()
+  })
+
+  it('hides Remove archive when there is no stored copy', async () => {
+    renderRow()
+    await userEvent.click(screen.getByRole('button', { name: /actions|menu|more/i }))
+    expect(await screen.findByRole('menuitem', { name: /archive…/i })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: /remove archive/i })).toBeNull()
   })
 })

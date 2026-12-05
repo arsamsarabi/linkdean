@@ -23,7 +23,12 @@ export function RecoverVaultModal({ vault, onClose }: { vault: Vault; onClose: (
   return (
     <Modal opened onClose={onClose} title={`Recover ${vault.name}`}>
       <Stack>
-        <Textarea label="Recovery key" value={recoveryKey} onChange={(e) => setRecoveryKey(e.currentTarget.value)} />
+        <Textarea
+          label="Recovery key"
+          data-autofocus
+          value={recoveryKey}
+          onChange={(e) => setRecoveryKey(e.currentTarget.value)}
+        />
         <PasswordInput
           label="New passphrase"
           value={passphrase}

@@ -53,13 +53,24 @@ function announcements(name: (id: string) => string, position: (id: string) => n
   }
 }
 
+/** Index pair for a finished drag inside one sortable list of ids. */
+export function pinSortIndexes(
+  ids: string[],
+  activeId: string | number,
+  overId: string | number | undefined
+): { from: number; to: number } | null {
+  if (overId == null || activeId === overId) return null
+  const from = ids.indexOf(String(activeId))
+  const to = ids.indexOf(String(overId))
+  if (from < 0 || to < 0) return null
+  return { from, to }
+}
+
 /** Calls `move(from, to)` for a finished drag inside one sortable list of ids. */
 function onSortEnd(ids: string[], move: (from: number, to: number) => void) {
   return ({ active, over }: DragEndEvent): void => {
-    if (!over || active.id === over.id) return
-    const from = ids.indexOf(String(active.id))
-    const to = ids.indexOf(String(over.id))
-    if (from >= 0 && to >= 0) move(from, to)
+    const next = pinSortIndexes(ids, active.id, over?.id)
+    if (next) move(next.from, next.to)
   }
 }
 

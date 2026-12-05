@@ -67,6 +67,11 @@ function renderDrawer(opts: { id?: string; discussion?: boolean; vaultRequired?:
 describe('BookmarkDrawer discussion', () => {
   afterEach(cleanup)
 
+  it('marks the URL field for autofocus when the drawer opens', () => {
+    renderDrawer({ discussion: true })
+    expect(screen.getByLabelText(/^URL/).getAttribute('data-autofocus')).not.toBeNull()
+  })
+
   it('shows the discussion of a shared bookmark in its own tab, loaded only when opened', async () => {
     renderDrawer({ id: 'b1', discussion: true })
     expect(screen.getByLabelText(/^URL/)).toBeTruthy()

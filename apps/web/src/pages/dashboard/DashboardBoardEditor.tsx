@@ -14,7 +14,6 @@ import {
 } from '@/services'
 import { BentoGrid } from './BentoGrid'
 import editor from './DashboardBoardEditor.module.css'
-import { DashboardSectionItems } from './DashboardSectionItems'
 import panel from './DashboardSectionPanel.module.css'
 import { PinnedBody } from './PinnedBody'
 import { kindAccent, SECTION_KIND_LOOK } from './sectionKinds'
@@ -79,10 +78,6 @@ function EditableSection({
   const label = sectionLabel(section)
   const caption = sectionFillsItself(section) ? (describeSectionSource(section, folderName) ?? 'Fills itself') : null
   const shownAs = DISPLAY_OPTIONS.find((o) => o.value === section.display)?.label ?? section.display
-  const pins = section.bookmark_ids.flatMap((id) => {
-    const b = bookmarkById.get(id)
-    return b ? [b] : []
-  })
 
   const onHandleKey = (e: KeyboardEvent<HTMLButtonElement>): void => {
     if (onKeyboardStep(e.code, e.shiftKey)) e.preventDefault()
@@ -155,21 +150,6 @@ function EditableSection({
             Shows up to {section.item_limit} bookmarks as {shownAs.toLowerCase()}. Open the settings to change what
             fills it or how they look.
           </Text>
-        ) : pins.length > 0 ? (
-          <Stack gap="sm">
-            {/* Same Shown as size as the live board, so layout edits match the final look. */}
-            <DashboardSectionItems
-              kind={section.kind}
-              display={section.display}
-              items={pins.map((bookmark) => ({ bookmark }))}
-              viewerUserId={undefined}
-            />
-            <Group gap="xs">
-              <Button size="compact-sm" variant="light" leftSection={<IconPlus size={14} />} onClick={onOpenSettings}>
-                Edit bookmarks
-              </Button>
-            </Group>
-          </Stack>
         ) : (
           <PinnedBody
             section={section}

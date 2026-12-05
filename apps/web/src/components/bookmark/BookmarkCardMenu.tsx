@@ -58,6 +58,8 @@ type Props = {
   onArchive?: () => void
   /** A copy is stored: open it in the archive viewer. */
   onOpenArchive?: () => void
+  /** A copy is stored and the viewer can write: confirm then delete copies. */
+  onRemoveArchive?: () => void
 }
 
 export function BookmarkCardMenu({
@@ -85,6 +87,7 @@ export function BookmarkCardMenu({
   onPeek,
   onArchive,
   onOpenArchive,
+  onRemoveArchive,
 }: Props): ReactElement {
   const ownerSuffix = ownerLabel ? ` ${ownerLabel}` : ''
   return (
@@ -144,6 +147,11 @@ export function BookmarkCardMenu({
         {onArchive ? (
           <Menu.Item leftSection={<IconArchive size={14} stroke={1.5} />} onClick={onArchive}>
             Archive…
+          </Menu.Item>
+        ) : null}
+        {onRemoveArchive ? (
+          <Menu.Item color="red" leftSection={<IconTrash size={14} stroke={1.5} />} onClick={onRemoveArchive}>
+            Remove archive
           </Menu.Item>
         ) : null}
         {onMoveToVault ? (

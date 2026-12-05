@@ -27,6 +27,7 @@ export function DeleteVaultModal({ vault, onClose }: { vault: Vault; onClose: ()
         </Alert>
         <TextInput
           label={`Type ${vault.name} to confirm`}
+          data-autofocus
           value={name}
           onChange={(e) => setName(e.currentTarget.value)}
         />

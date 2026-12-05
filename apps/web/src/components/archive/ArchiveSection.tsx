@@ -1,13 +1,12 @@
 import { useState, type ReactElement } from 'react'
 import { Anchor, Badge, Button, Group, Stack, Text } from '@mantine/core'
-import { notifications } from '@mantine/notifications'
 import { IconArchive, IconDownload, IconEye, IconTrash } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
-import { ConfirmModal } from '@/components/confirm-modal'
-import { useArchives, useArchivesEnabled, useDeleteArchives } from '@/hooks'
+import { useArchives, useArchivesEnabled } from '@/hooks'
 import { ARCHIVE_FORMAT_LABELS, archiveFileUrl, archiveMarkdownUrl, formatArchiveDate, formatBytes } from '@/lib'
 import type { BookmarkArchive } from '@/schemas'
 import { ArchiveDialog } from './ArchiveDialog'
+import { REMOVE_ARCHIVE_LABEL, RemoveArchiveConfirm } from './RemoveArchiveConfirm'
 
 type Props = {
   bookmarkId: string
@@ -17,7 +16,6 @@ type Props = {
 /** The bookmark drawer's Archive section: each copy's state, and what can be done with it. */
 export function ArchiveSection({ bookmarkId, canWrite }: Props): ReactElement {
   const archives = useArchives(bookmarkId)
-  const del = useDeleteArchives()
   const archivesEnabled = useArchivesEnabled()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -29,16 +27,6 @@ export function ArchiveSection({ bookmarkId, canWrite }: Props): ReactElement {
       .map((a) => a.captured_at ?? '')
       .sort()
       .at(-1) || null
-
-  async function onDelete(): Promise<void> {
-    try {
-      await del.mutateAsync(bookmarkId)
-      setConfirmOpen(false)
-      notifications.show({ message: 'Archive deleted' })
-    } catch (e) {
-      notifications.show({ color: 'red', message: e instanceof Error ? e.message : String(e) })
-    }
-  }
 
   return (
     <Stack gap={6}>
@@ -74,21 +62,13 @@ export function ArchiveSection({ bookmarkId, canWrite }: Props): ReactElement {
               leftSection={<IconTrash size={14} stroke={1.5} />}
               onClick={() => setConfirmOpen(true)}
             >
-              Delete archive
+              {REMOVE_ARCHIVE_LABEL}
             </Button>
           ) : null}
         </Group>
       ) : null}
       <ArchiveDialog opened={dialogOpen} onClose={() => setDialogOpen(false)} ids={[bookmarkId]} replaces={newest} />
-      <ConfirmModal
-        opened={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        onConfirm={() => void onDelete()}
-        title="Delete archive?"
-        body="Every archived copy of this bookmark is deleted. The bookmark stays."
-        confirmLabel="Delete archive"
-        loading={del.isPending}
-      />
+      <RemoveArchiveConfirm bookmarkId={bookmarkId} opened={confirmOpen} onClose={() => setConfirmOpen(false)} />
     </Stack>
   )
 }

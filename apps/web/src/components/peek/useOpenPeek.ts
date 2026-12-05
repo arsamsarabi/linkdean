@@ -16,6 +16,7 @@ export type PeekableBookmark = {
   preview_image_url?: string | null
   updated_at?: string | null
   archive?: ArchiveSummary | null
+  can_write?: boolean
 }
 
 /** Opens the peek panel and records an open. No-op for vault / non-https. */
@@ -35,6 +36,7 @@ export function useOpenPeek(): (b: PeekableBookmark) => void {
         previewUrl: bookmarkPreviewSrc(b) ?? null,
         archived: hasArchive(b.archive),
         archiveFormats: b.archive?.formats ?? [],
+        canWrite: b.can_write !== false,
       })
     },
     [open, recordOpen]

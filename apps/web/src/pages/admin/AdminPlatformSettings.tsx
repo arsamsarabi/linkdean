@@ -305,7 +305,8 @@ export function AdminSearchIndexPanel(): ReactElement {
       <Stack gap="md">
         <Text fw={500}>Search index</Text>
         <Text size="sm" c="dimmed">
-          Rebuild Meilisearch from Postgres (non-vault bookmarks). Clears stale docs first.
+          Rebuilds the search index from your library so titles, notes, and archived page text stay findable. Safe to
+          run; it can take a few minutes on a large library.
         </Text>
         <Button
           leftSection={<IconRefresh size={16} stroke={1.5} />}

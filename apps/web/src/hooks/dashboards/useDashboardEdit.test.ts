@@ -37,6 +37,21 @@ describe('useDashboardEdit drag moves', () => {
     expect(result.current.editDraft!.sections[0]!.bookmark_ids).toEqual(['c', 'a', 'b'])
   })
 
+  it('persists reordered pinned bookmark_ids when saving the layout', async () => {
+    const save = { mutateAsync: vi.fn().mockResolvedValue({}) }
+    const { result } = renderHook(() => useDashboardEdit({ activeId: 'd1', dashboard, save }))
+    act(() => result.current.startEdit())
+    act(() => result.current.movePin(0, 0, 2))
+    expect(result.current.editDraft!.sections[0]!.bookmark_ids).toEqual(['b', 'c', 'a'])
+    await act(() => result.current.onSave())
+    expect(save.mutateAsync).toHaveBeenCalledWith({
+      id: 'd1',
+      body: expect.objectContaining({
+        sections: expect.arrayContaining([expect.objectContaining({ kind: 'pinned', bookmark_ids: ['b', 'c', 'a'] })]),
+      }),
+    })
+  })
+
   it('returns the key of an added section so its settings can open', () => {
     const save = { mutateAsync: vi.fn() }
     const { result } = renderHook(() => useDashboardEdit({ activeId: 'd1', dashboard, save }))

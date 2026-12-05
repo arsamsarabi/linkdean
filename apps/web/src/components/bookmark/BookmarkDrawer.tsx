@@ -262,6 +262,7 @@ export function BookmarkDrawer({
           label="URL"
           required
           placeholder="https://"
+          data-autofocus
           value={draft.url}
           error={urlError}
           onChange={(e) => {
