@@ -1,9 +1,23 @@
 import { type ReactElement } from 'react'
-import { Anchor, Badge, Breadcrumbs, Button, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
+import {
+  ActionIcon,
+  Anchor,
+  Badge,
+  Breadcrumbs,
+  Button,
+  Group,
+  Menu,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+} from '@mantine/core'
 import {
   IconArrowLeft,
   IconBooks,
   IconCopy,
+  IconDotsVertical,
   IconFolderPlus,
   IconLock,
   IconMessageCircle,
@@ -17,6 +31,7 @@ import { canWriteCategory, CategoryIcon } from '@/lib'
 import type { Category } from '@/schemas'
 
 const iconSm = { size: 16, stroke: 1.5 } as const
+const iconMenu = { size: 14, stroke: 1.5 } as const
 
 export type CategoryDetailActions = {
   onEdit: () => void
@@ -64,6 +79,7 @@ export function CategoryDetail({
   const canWrite = canWriteCategory(category)
   const shared = category.access === 'read' || category.access === 'write' ? category.access : null
   const socialEnabled = category.shared_out || !!shared
+  const hasMenuItems = canWrite || socialEnabled || isOwner || !category.is_vault
 
   return (
     <Stack gap="lg">
@@ -145,45 +161,58 @@ export function CategoryDetail({
             >
               Open in library
             </Button>
-            {canWrite ? (
-              <Button variant="default" leftSection={<IconPencil {...iconSm} />} onClick={actions.onEdit}>
-                Edit
-              </Button>
-            ) : null}
-            {canWrite ? (
-              <Button variant="default" leftSection={<IconFolderPlus {...iconSm} />} onClick={actions.onNewSubcategory}>
-                New subcategory
-              </Button>
-            ) : null}
-            {isOwner && !category.is_vault ? (
-              <Button variant="default" leftSection={<IconShare {...iconSm} />} onClick={actions.onShare}>
-                Share
-              </Button>
-            ) : null}
-            {!category.is_vault ? (
-              <Button
-                variant="default"
-                leftSection={<IconCopy {...iconSm} />}
-                loading={actions.duplicatePending}
-                onClick={actions.onDuplicate}
-              >
-                Duplicate
-              </Button>
-            ) : null}
-            {isOwner && !category.is_vault ? (
-              <Button variant="default" leftSection={<IconLock {...iconSm} />} onClick={actions.onMoveToVault}>
-                Move to vault
-              </Button>
-            ) : null}
-            {socialEnabled ? (
-              <Button variant="default" leftSection={<IconMessageCircle {...iconSm} />} onClick={actions.onSocial}>
-                Likes & comments
-              </Button>
-            ) : null}
-            {isOwner ? (
-              <Button variant="subtle" color="red" leftSection={<IconTrash {...iconSm} />} onClick={actions.onDelete}>
-                Delete
-              </Button>
+            {hasMenuItems ? (
+              <Menu shadow="md" width={220} position="bottom-start" withinPortal>
+                <Menu.Target>
+                  <ActionIcon variant="default" size={36} aria-label="Category actions">
+                    <IconDotsVertical {...iconSm} />
+                  </ActionIcon>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  {canWrite ? (
+                    <Menu.Item leftSection={<IconPencil {...iconMenu} />} onClick={actions.onEdit}>
+                      Edit
+                    </Menu.Item>
+                  ) : null}
+                  {canWrite ? (
+                    <Menu.Item leftSection={<IconFolderPlus {...iconMenu} />} onClick={actions.onNewSubcategory}>
+                      New subcategory
+                    </Menu.Item>
+                  ) : null}
+                  {isOwner && !category.is_vault ? (
+                    <Menu.Item leftSection={<IconShare {...iconMenu} />} onClick={actions.onShare}>
+                      Share
+                    </Menu.Item>
+                  ) : null}
+                  {!category.is_vault ? (
+                    <Menu.Item
+                      leftSection={<IconCopy {...iconMenu} />}
+                      disabled={actions.duplicatePending}
+                      onClick={actions.onDuplicate}
+                    >
+                      Duplicate
+                    </Menu.Item>
+                  ) : null}
+                  {isOwner && !category.is_vault ? (
+                    <Menu.Item leftSection={<IconLock {...iconMenu} />} onClick={actions.onMoveToVault}>
+                      Move to vault
+                    </Menu.Item>
+                  ) : null}
+                  {socialEnabled ? (
+                    <Menu.Item leftSection={<IconMessageCircle {...iconMenu} />} onClick={actions.onSocial}>
+                      Likes & comments
+                    </Menu.Item>
+                  ) : null}
+                  {isOwner ? (
+                    <>
+                      <Menu.Divider />
+                      <Menu.Item color="red" leftSection={<IconTrash {...iconMenu} />} onClick={actions.onDelete}>
+                        Delete
+                      </Menu.Item>
+                    </>
+                  ) : null}
+                </Menu.Dropdown>
+              </Menu>
             ) : null}
           </Group>
         </Stack>

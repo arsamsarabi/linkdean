@@ -1,3 +1,14 @@
+/* Tighter top inset under the header; keep shell side/bottom padding. */
+.main {
+  padding-top: var(--mantine-spacing-sm);
+}
+
+@media (min-width: 48em) {
+  .main {
+    padding-top: var(--mantine-spacing-md);
+  }
+}
+
 .codeRoot {
   font-size: 16px;
 }
