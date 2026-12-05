@@ -51,7 +51,7 @@ Anyone who can download an HTML archive can also download a reader-mode Markdown
 | Quota | Per-account archive storage. 500 MB on the hosted beta; unlimited by default when self-hosting. |
 | Vaults | Allowed while the vault is unlocked. Stored encrypted with the vault key and never indexed. |
 | Sharing | Anyone who can read a bookmark can open and download its copy. The owner and write invitees can archive, archive again and delete; every copy counts against the owner's quota. |
-| Retention | A copy stays while its bookmark is in Trash. It is deleted when the bookmark is purged or permanently deleted, when the account is deleted, or by **Delete archive**. |
+| Retention | A copy stays while its bookmark is in Trash. It is deleted when the bookmark is purged or permanently deleted, when the account is deleted, or by **Remove archive**. |
 
 ## How it works
 
