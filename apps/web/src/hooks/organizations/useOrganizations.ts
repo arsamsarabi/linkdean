@@ -215,6 +215,14 @@ export function useUnarchiveTeam(orgId: string) {
   })
 }
 
+export function useRestoreTeam(orgId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (teamId: string) => api.restoreOrganizationTeam(orgId, teamId),
+    onSuccess: () => invalidateOrg(qc, orgId),
+  })
+}
+
 export function useDeleteTeam(orgId: string) {
   const qc = useQueryClient()
   return useMutation({
