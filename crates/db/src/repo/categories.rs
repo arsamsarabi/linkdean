@@ -46,40 +46,267 @@ fn to_public_link_view(slug: Option<&str>) -> CategoryPublicLinkView {
     }
 }
 
-/// Allowlist of category icon keys. Unknown / empty → `None` (default folder).
-fn normalize_category_icon(icon: Option<String>) -> Option<String> {
+/// Allowlist of category icon keys. Keep in sync with
+/// `apps/web/src/lib/categories/categoryIcons.ts` (`CATEGORY_ICON_OPTIONS`).
+/// Empty / missing clears the icon; unknown keys are rejected (not silently dropped).
+fn normalize_category_icon(icon: Option<String>) -> Result<Option<String>> {
     const ALLOWED: &[&str] = &[
-        "bookmark",
-        "star",
-        "heart",
-        "code",
+        "abacus",
+        "accessible",
+        "ad",
+        "alien",
+        "anchor",
+        "api",
+        "apple",
+        "archive",
+        "article",
+        "atom",
+        "award",
+        "baby",
+        "backpack",
+        "bag",
+        "balloon",
+        "bank",
+        "barbell",
+        "basket",
+        "basketball",
+        "bath",
+        "beach",
+        "bed",
+        "beer",
+        "bell",
+        "bike",
+        "binary",
+        "bluetooth",
+        "bolt",
         "book",
+        "book-alt",
+        "bookmark",
+        "books",
+        "bottle",
+        "bottle-baby",
+        "box",
+        "braces",
+        "brackets",
+        "bread",
         "briefcase",
-        "home",
-        "music",
-        "photo",
-        "world",
-        "gamepad",
-        "cart",
-        "school",
-        "flask",
-        "plane",
+        "brush",
+        "bug",
+        "building",
+        "bus",
+        "butterfly",
+        "cactus",
+        "cake",
+        "calendar",
+        "camera",
+        "campfire",
         "car",
-        "pizza",
+        "card",
+        "cart",
+        "cash",
+        "cat",
+        "certificate",
+        "chart-bar",
+        "chart-line",
+        "chart-pie",
+        "chatbot",
+        "cheese",
+        "chess",
+        "clipboard",
+        "clock",
+        "cloud",
+        "code",
+        "code-circle",
         "coffee",
-        "movie",
-        "news",
-        "tools",
+        "coin",
+        "command",
+        "compass",
+        "confetti",
+        "cookie",
+        "cpu",
+        "crown",
+        "cup",
+        "database",
+        "desktop",
+        "diamond",
+        "dice",
+        "disc",
+        "dog",
+        "dollar",
+        "door",
+        "drone",
+        "droplet",
+        "dumbbell",
+        "egg",
+        "eye",
+        "factory",
+        "file",
+        "fingerprint",
+        "first-aid",
+        "fish",
+        "flag",
+        "flame",
+        "flask",
+        "flower",
+        "football",
+        "friends",
+        "gamepad",
+        "gas",
+        "ghost",
+        "gift",
+        "git",
+        "glass",
+        "globe",
+        "golf",
+        "hammer",
+        "hash",
+        "headphones",
+        "heart",
+        "heartbeat",
+        "home",
+        "home-heart",
+        "horse",
+        "hospital",
+        "ice-cream",
+        "id",
+        "inbox",
+        "kayak",
+        "key",
+        "keyboard",
+        "knight",
+        "language",
+        "laptop",
+        "layers",
+        "leaf",
+        "library",
+        "link",
         "lock",
+        "lock-open",
+        "luggage",
+        "mail",
+        "map",
+        "map-pin",
+        "math",
+        "meat",
+        "medal",
+        "medical",
+        "message",
+        "microphone",
+        "microscope",
+        "mobile",
+        "moon",
+        "motorbike",
+        "mountain",
+        "movie",
+        "mushroom",
+        "music",
+        "navigation",
+        "news",
+        "notebook",
+        "notes",
+        "package",
+        "palette",
+        "paw",
+        "pencil",
+        "phone",
+        "photo",
+        "piano",
+        "piggy",
+        "pill",
+        "pizza",
+        "plane",
+        "planet",
+        "plant",
+        "playlist",
+        "plug",
+        "presentation",
+        "printer",
+        "puzzle",
+        "quote",
+        "radio",
+        "rain",
+        "receipt",
+        "regex",
+        "robot",
+        "rocket",
+        "route",
+        "rss",
+        "ruler",
+        "run",
+        "sailboat",
+        "salad",
+        "satellite",
+        "scale",
+        "school",
+        "scooter",
+        "seed",
+        "send",
+        "server",
+        "settings",
+        "shield",
+        "shield-lock",
+        "ship",
+        "shirt",
+        "signal",
+        "skull",
+        "smile",
+        "snow",
+        "sofa",
+        "soup",
+        "sparkles",
+        "speaker",
+        "spreadsheet",
+        "spy",
+        "star",
+        "stethoscope",
+        "store",
+        "sun",
+        "sunglasses",
+        "sword",
+        "tag",
+        "tags",
+        "target",
+        "temperature",
+        "tennis",
+        "tent",
+        "terminal",
+        "theater",
+        "ticket",
+        "tool",
+        "tools",
+        "train",
+        "tree",
+        "trees",
+        "trophy",
+        "truck",
+        "tv",
+        "ufo",
+        "umbrella",
+        "usb",
+        "user",
+        "users",
+        "video",
+        "walk",
+        "wallet",
+        "warehouse",
+        "wifi",
+        "wind",
+        "world",
+        "writing",
+        "yoga",
     ];
-    let key = icon?.trim().to_ascii_lowercase();
+    let Some(raw) = icon else {
+        return Ok(None);
+    };
+    let key = raw.trim().to_ascii_lowercase();
     if key.is_empty() {
-        return None;
+        return Ok(None);
     }
-    ALLOWED
-        .iter()
-        .find(|&&a| a == key)
-        .map(|s| (*s).to_string())
+    if ALLOWED.iter().any(|&a| a == key) {
+        Ok(Some(key))
+    } else {
+        Err(Error::BadRequest(format!("unknown category icon “{key}”")))
+    }
 }
 
 /// Refuse to put `id` under `new_parent` when `new_parent` is `id` or inside it.
@@ -306,7 +533,7 @@ pub async fn create_category(
         (Some(user_id), None)
     };
 
-    let icon = normalize_category_icon(req.icon);
+    let icon = normalize_category_icon(req.icon)?;
     let cat = sqlx::query_as::<_, Category>(
         r#"
         INSERT INTO categories (owner_user_id, team_id, parent_id, name, is_hidden, is_vault, icon, vault_id)
@@ -656,7 +883,7 @@ pub async fn update_category(
         cat.position = p;
     }
     if let Some(icon) = req.icon {
-        cat.icon = normalize_category_icon(icon);
+        cat.icon = normalize_category_icon(icon)?;
     }
 
     let mut changes: Vec<String> = Vec::new();
@@ -1667,4 +1894,57 @@ pub async fn copy_category_to_personal(
     )
     .await?;
     Ok(forked)
+}
+
+#[cfg(test)]
+mod category_icon_tests {
+    use super::normalize_category_icon;
+    use linkdean_core::Error;
+
+    #[test]
+    fn accepts_expanded_picker_keys_and_clears_empty() {
+        assert_eq!(
+            normalize_category_icon(Some("server".into())).unwrap(),
+            Some("server".into())
+        );
+        assert_eq!(
+            normalize_category_icon(Some("Star".into())).unwrap(),
+            Some("star".into())
+        );
+        assert_eq!(normalize_category_icon(None).unwrap(), None);
+        assert_eq!(normalize_category_icon(Some("  ".into())).unwrap(), None);
+    }
+
+    #[test]
+    fn rejects_unknown_keys_instead_of_silently_clearing() {
+        let err = normalize_category_icon(Some("not-a-real-icon".into())).unwrap_err();
+        assert!(matches!(err, Error::BadRequest(_)));
+    }
+
+    #[test]
+    fn allowlist_covers_every_web_picker_key() {
+        let src = include_str!("../../../../apps/web/src/lib/categories/categoryIcons.ts");
+        let mut missing = Vec::new();
+        for line in src.lines() {
+            let t = line.trim();
+            let Some(rest) = t.strip_prefix("key: '") else {
+                continue;
+            };
+            let Some(end) = rest.find('\'') else {
+                continue;
+            };
+            let key = &rest[..end];
+            if normalize_category_icon(Some(key.to_string()))
+                .unwrap()
+                .as_deref()
+                != Some(key)
+            {
+                missing.push(key.to_string());
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "web picker keys missing from server allowlist: {missing:?}"
+        );
+    }
 }

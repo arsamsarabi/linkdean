@@ -253,7 +253,7 @@ type IconEntry = {
   Icon: ComponentType<IconProps>
 }
 
-/** Curated Tabler icons for category folders. Keys stored in DB as free-form text. */
+/** Curated Tabler icons for category folders. Keys must match the server allowlist in `crates/db` `normalize_category_icon`. */
 export const CATEGORY_ICON_OPTIONS = [
   // Existing keys (keep stable for already-saved categories)
   { key: 'bookmark', label: 'Bookmark', Icon: IconBookmark },

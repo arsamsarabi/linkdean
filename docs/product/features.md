@@ -7,7 +7,7 @@ What Linkdean can do today. For planned work see [roadmap.md](./roadmap.md). For
 ## Library
 
 - Nested categories (folders) and tags. A comma separates tags, so it is never part of one
-- Optional category icons (large curated Tabler set; picker has search + scroll + pagination; the chosen icon is filled and named beside the label)
+- Optional category icons (large curated Tabler set kept in sync with the API allowlist; picker has search + scroll + pagination; the chosen icon is filled and named beside the label). Default folder glyphs use a violet brand shade
 - Edit category drawer (name, parent, icon, hidden) from folder menu
 - Bookmarks with title, URL, description, notes
 - Bookmark cards and list rows show a bookmark's folders right under the title as breadcrumbs (parent folders dimmed), always visible. Tags sit behind a **N tags** toggle, so long tag lists don't make cards taller: on cards they open under the toggle, on list rows in a popover
