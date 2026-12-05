@@ -3,7 +3,7 @@
   padding-top: var(--mantine-spacing-sm);
 }
 
-@media (min-width: $mantine-breakpoint-sm) {
+@media (min-width: 48em) {
   .main {
     padding-top: var(--mantine-spacing-md);
   }
