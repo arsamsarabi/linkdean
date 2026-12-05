@@ -4,6 +4,10 @@ Every release cuts a section: on release, rename `[Unreleased]` to the new versi
 
 ## [Unreleased]
 
+### Added
+
+- Organization and team profiles now support descriptions and icons through create/patch APIs and **General** / **Teams** settings UI; deleting a non-default team can either move its shared content into **General** or keep the team and content recoverable for 30 days.
+
 ### Changed
 
 - Default **folder** tile icons use a violet brand shade instead of blue.
