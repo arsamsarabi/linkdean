@@ -2,8 +2,8 @@
 
 use linkdean_core::{
     CreateOrganization, CreateTeam, Error, Organization, OrganizationMember,
-    OrganizationMemberView, OrganizationRole, OrganizationWorkspace, Result, Team, TeamRole,
-    TeamView, User,
+    OrganizationMemberView, OrganizationRole, OrganizationWorkspace, PatchOrganization, PatchTeam,
+    Result, Team, TeamRole, TeamView, User,
 };
 use serde_json::json;
 use sqlx::{PgPool, Postgres, Transaction};
@@ -275,6 +275,62 @@ pub async fn get_organization_for_member(
         invite_links_enabled: row.6,
         created_at: row.7,
         updated_at: row.8,
+    })
+}
+
+pub async fn patch_organization(
+    pool: &PgPool,
+    actor_id: Uuid,
+    organization_id: Uuid,
+    req: PatchOrganization,
+) -> Result<OrganizationWorkspace> {
+    let role = require_org_role(pool, actor_id, organization_id, OrganizationRole::Admin).await?;
+    let name = normalize_name(&req.name)?;
+    let description = normalize_description(req.description)?;
+    let icon = normalize_org_team_icon(req.icon)?;
+
+    let mut tx = pool.begin().await.map_err(|e| Error::msg(e.to_string()))?;
+    let org = sqlx::query_as::<_, Organization>(
+        r#"
+        UPDATE organizations
+        SET name = $2, description = $3, icon = $4, updated_at = now()
+        WHERE id = $1 AND deleted_at IS NULL
+        RETURNING id, name, description, icon, created_at, updated_at, deleted_at, invite_links_enabled
+        "#,
+    )
+    .bind(organization_id)
+    .bind(&name)
+    .bind(&description)
+    .bind(&icon)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?
+    .ok_or(Error::NotFound)?;
+
+    record_audit(
+        &mut tx,
+        organization_id,
+        Some(actor_id),
+        "organization.updated",
+        json!({
+            "name": org.name,
+            "description": org.description,
+            "icon": org.icon,
+        }),
+    )
+    .await?;
+    tx.commit().await.map_err(|e| Error::msg(e.to_string()))?;
+
+    Ok(OrganizationWorkspace {
+        id: org.id,
+        name: org.name,
+        description: org.description,
+        icon: org.icon,
+        role,
+        deleted_at: org.deleted_at,
+        invite_links_enabled: org.invite_links_enabled,
+        created_at: org.created_at,
+        updated_at: org.updated_at,
     })
 }
 
@@ -776,6 +832,55 @@ pub async fn create_team(
     Ok(team_to_view(team, Some(TeamRole::Maintainer)))
 }
 
+pub async fn patch_team(
+    pool: &PgPool,
+    actor_id: Uuid,
+    organization_id: Uuid,
+    team_id: Uuid,
+    req: PatchTeam,
+) -> Result<TeamView> {
+    require_org_role(pool, actor_id, organization_id, OrganizationRole::Admin).await?;
+    let name = normalize_name(&req.name)?;
+    let description = normalize_description(req.description)?;
+    let icon = normalize_org_team_icon(req.icon)?;
+
+    let mut tx = pool.begin().await.map_err(|e| Error::msg(e.to_string()))?;
+    let team = sqlx::query_as::<_, Team>(
+        r#"
+        UPDATE teams
+        SET name = $3, description = $4, icon = $5, updated_at = now()
+        WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL
+        RETURNING id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
+        "#,
+    )
+    .bind(team_id)
+    .bind(organization_id)
+    .bind(&name)
+    .bind(&description)
+    .bind(&icon)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?
+    .ok_or(Error::NotFound)?;
+
+    record_audit(
+        &mut tx,
+        organization_id,
+        Some(actor_id),
+        "team.updated",
+        json!({
+            "team_id": team.id,
+            "name": team.name,
+            "description": team.description,
+            "icon": team.icon,
+        }),
+    )
+    .await?;
+    tx.commit().await.map_err(|e| Error::msg(e.to_string()))?;
+
+    Ok(team_to_view(team, Some(TeamRole::Maintainer)))
+}
+
 /// Effective team role for `user_id` on `team_id`.
 /// Org owners/admins act as Maintainer without a `team_members` row.
 pub async fn effective_team_role(pool: &PgPool, user_id: Uuid, team_id: Uuid) -> Result<TeamRole> {
@@ -1157,7 +1262,7 @@ pub async fn soft_delete_organization(
     require_org_role(pool, actor_id, organization_id, OrganizationRole::Owner).await?;
     let org = sqlx::query_as::<_, Organization>(
         r#"
-        SELECT id, name, created_at, updated_at, deleted_at, invite_links_enabled
+        SELECT id, name, description, icon, created_at, updated_at, deleted_at, invite_links_enabled
         FROM organizations WHERE id = $1
         "#,
     )

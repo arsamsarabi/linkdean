@@ -252,6 +252,8 @@ async fn guest_link_requires_team_and_joins_only_that_team() {
         org.id,
         CreateTeam {
             name: "Only Team".into(),
+            description: None,
+            icon: None,
         },
     )
     .await

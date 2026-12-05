@@ -1,7 +1,7 @@
 //! Org / team lifecycle (archive, soft-delete, audit). Requires Postgres (`DATABASE_URL`).
 
 use linkdean_core::{
-    CreateOrganization, CreateTeam, Error, ListOrganizationAuditQuery, OrganizationRole,
+    CreateOrganization, CreateTeam, Error, ListOrganizationAuditQuery, OrganizationRole, PatchTeam,
 };
 use linkdean_db::{self as db};
 use uuid::Uuid;
@@ -58,6 +58,8 @@ async fn archive_blocks_writes_and_restore_clears() {
         org.id,
         CreateTeam {
             name: "Squad".into(),
+            description: None,
+            icon: None,
         },
     )
     .await
@@ -102,6 +104,8 @@ async fn soft_delete_team_hides_from_list_and_restores() {
         org.id,
         CreateTeam {
             name: "Temp".into(),
+            description: None,
+            icon: None,
         },
     )
     .await
@@ -121,6 +125,21 @@ async fn soft_delete_team_hides_from_list_and_restores() {
     db::soft_delete_team(&pool, owner.id, org.id, team.id)
         .await
         .expect("soft delete");
+    assert!(matches!(
+        db::patch_team(
+            &pool,
+            owner.id,
+            org.id,
+            team.id,
+            PatchTeam {
+                name: "Still Gone".into(),
+                description: None,
+                icon: None,
+            },
+        )
+        .await,
+        Err(Error::NotFound)
+    ));
     let listed = db::list_teams_for_member(&pool, owner.id, org.id)
         .await
         .expect("list");
