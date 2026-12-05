@@ -157,6 +157,80 @@ async fn soft_delete_team_hides_from_list_and_restores() {
 }
 
 #[tokio::test]
+async fn move_to_default_rehomes_live_team_bookmarks() {
+    let Some(pool) = pool_or_skip().await else {
+        return;
+    };
+    let owner = user(&pool, "move-owner").await;
+    let org = db::create_organization(
+        &pool,
+        &owner,
+        CreateOrganization {
+            name: "Move Co".into(),
+        },
+    )
+    .await
+    .expect("org");
+    let team = db::create_team(
+        &pool,
+        owner.id,
+        org.id,
+        CreateTeam {
+            name: "Source".into(),
+            description: None,
+            icon: None,
+        },
+    )
+    .await
+    .expect("team");
+    let default_team_id = db::list_teams_for_member(&pool, owner.id, org.id)
+        .await
+        .expect("teams")
+        .into_iter()
+        .find(|candidate| candidate.is_default)
+        .expect("default team")
+        .id;
+    let bookmark_id: Uuid = sqlx::query_scalar(
+        r#"
+        INSERT INTO bookmarks (owner_user_id, team_id, url, title)
+        VALUES (NULL, $1, 'https://example.com/team', 'Team bookmark')
+        RETURNING id
+        "#,
+    )
+    .bind(team.id)
+    .fetch_one(&pool)
+    .await
+    .expect("team bookmark");
+
+    db::delete_team_with_disposition(
+        &pool,
+        owner.id,
+        org.id,
+        team.id,
+        db::TeamDeleteDisposition::MoveToDefault,
+    )
+    .await
+    .expect("move content and delete team");
+
+    let (bookmark_team_id, bookmark_deleted_at): (Uuid, Option<chrono::DateTime<chrono::Utc>>) =
+        sqlx::query_as("SELECT team_id, deleted_at FROM bookmarks WHERE id = $1")
+            .bind(bookmark_id)
+            .fetch_one(&pool)
+            .await
+            .expect("moved bookmark");
+    assert_eq!(bookmark_team_id, default_team_id);
+    assert!(bookmark_deleted_at.is_none());
+
+    let source_deleted_at: Option<chrono::DateTime<chrono::Utc>> =
+        sqlx::query_scalar("SELECT deleted_at FROM teams WHERE id = $1")
+            .bind(team.id)
+            .fetch_one(&pool)
+            .await
+            .expect("source team");
+    assert!(source_deleted_at.is_some());
+}
+
+#[tokio::test]
 async fn org_soft_delete_grace_and_audit() {
     let Some(pool) = pool_or_skip().await else {
         return;

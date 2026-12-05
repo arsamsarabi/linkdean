@@ -19,7 +19,8 @@ use linkdean_core::{
     PatchOrganizationDomain, PatchOrganizationInviteLinks, PatchOrganizationMember, PatchTeam,
     TeamView, UpsertOrganizationSso,
 };
-use linkdean_db as db;
+use linkdean_db::{self as db, TeamDeleteDisposition};
+use serde::Deserialize;
 use serde_json::{json, Value};
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
@@ -965,6 +966,12 @@ async fn restore_archived_team(
     ))
 }
 
+#[derive(Debug, Deserialize)]
+struct DeleteTeamQuery {
+    #[serde(default)]
+    disposition: Option<TeamDeleteDisposition>,
+}
+
 #[utoipa::path(
     delete,
     operation_id = "organizations_delete_team",
@@ -982,8 +989,26 @@ async fn delete_team(
     State(state): State<AppState>,
     AuthUser(user): AuthUser,
     Path((id, team_id)): Path<(Uuid, Uuid)>,
+    Query(query): Query<DeleteTeamQuery>,
 ) -> ApiResult<Json<Value>> {
-    db::soft_delete_team(&state.pool, user.id, id, team_id).await?;
+    match query
+        .disposition
+        .unwrap_or(TeamDeleteDisposition::SoftDelete)
+    {
+        TeamDeleteDisposition::SoftDelete => {
+            db::soft_delete_team(&state.pool, user.id, id, team_id).await?;
+        }
+        TeamDeleteDisposition::MoveToDefault => {
+            db::delete_team_with_disposition(
+                &state.pool,
+                user.id,
+                id,
+                team_id,
+                TeamDeleteDisposition::MoveToDefault,
+            )
+            .await?;
+        }
+    }
     Ok(Json(json!({ "ok": true })))
 }
 

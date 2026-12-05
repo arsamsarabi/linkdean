@@ -13,6 +13,13 @@ const MAX_NAME: usize = 80;
 const MAX_DESCRIPTION: usize = 500;
 const DEFAULT_TEAM_NAME: &str = "General";
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TeamDeleteDisposition {
+    SoftDelete,
+    MoveToDefault,
+}
+
 fn normalize_name(raw: &str) -> Result<String> {
     let name = raw.trim().to_string();
     if name.is_empty() {
@@ -1195,6 +1202,195 @@ pub async fn soft_delete_team(
     .await?;
     tx.commit().await.map_err(|e| Error::msg(e.to_string()))?;
     Ok(())
+}
+
+/// Move a team's live content to the organization's default team, then delete the source team.
+pub async fn delete_team_with_disposition(
+    pool: &PgPool,
+    actor_id: Uuid,
+    organization_id: Uuid,
+    team_id: Uuid,
+    disposition: TeamDeleteDisposition,
+) -> Result<()> {
+    if disposition == TeamDeleteDisposition::SoftDelete {
+        return soft_delete_team(pool, actor_id, organization_id, team_id).await;
+    }
+
+    let mut tx = pool.begin().await.map_err(|e| Error::msg(e.to_string()))?;
+    let role: Option<(String,)> = sqlx::query_as(
+        r#"
+        SELECT m.role
+        FROM organization_members m
+        INNER JOIN organizations o ON o.id = m.organization_id
+        WHERE m.organization_id = $1
+          AND m.user_id = $2
+          AND o.deleted_at IS NULL
+        "#,
+    )
+    .bind(organization_id)
+    .bind(actor_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?;
+    let role = role
+        .map(|(role,)| parse_org_role(&role))
+        .transpose()?
+        .ok_or(Error::NotFound)?;
+    if !role.at_least(OrganizationRole::Admin) {
+        return Err(Error::Forbidden);
+    }
+
+    let team = sqlx::query_as::<_, Team>(
+        r#"
+        SELECT id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
+        FROM teams
+        WHERE id = $1 AND organization_id = $2
+        FOR UPDATE
+        "#,
+    )
+    .bind(team_id)
+    .bind(organization_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?
+    .ok_or(Error::NotFound)?;
+    if team.is_default {
+        return Err(Error::BadRequest(
+            "the default team cannot be deleted".into(),
+        ));
+    }
+    if team.deleted_at.is_some() {
+        return Err(Error::NotFound);
+    }
+
+    let default_team_id: Uuid = sqlx::query_scalar(
+        r#"
+        SELECT id
+        FROM teams
+        WHERE organization_id = $1
+          AND is_default
+          AND deleted_at IS NULL
+        FOR UPDATE
+        "#,
+    )
+    .bind(organization_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?
+    .ok_or(Error::NotFound)?;
+
+    for query in [
+        "UPDATE categories SET team_id = $2, updated_at = now() WHERE team_id = $1 AND deleted_at IS NULL",
+        "UPDATE bookmarks SET team_id = $2, updated_at = now() WHERE team_id = $1 AND deleted_at IS NULL",
+        "UPDATE dashboards SET team_id = $2, updated_at = now() WHERE team_id = $1 AND deleted_at IS NULL",
+    ] {
+        sqlx::query(query)
+            .bind(team_id)
+            .bind(default_team_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| Error::msg(e.to_string()))?;
+    }
+
+    sqlx::query(
+        r#"
+        INSERT INTO bookmark_tags (bookmark_id, tag_id)
+        SELECT bt.bookmark_id, destination.id
+        FROM tags source
+        INNER JOIN tags destination
+          ON destination.team_id = $2
+         AND destination.name = source.name
+        INNER JOIN bookmark_tags bt ON bt.tag_id = source.id
+        WHERE source.team_id = $1
+        ON CONFLICT DO NOTHING
+        "#,
+    )
+    .bind(team_id)
+    .bind(default_team_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?;
+
+    sqlx::query(
+        r#"
+        DELETE FROM bookmark_tags bt
+        USING tags source
+        WHERE bt.tag_id = source.id
+          AND source.team_id = $1
+          AND EXISTS (
+              SELECT 1
+              FROM tags destination
+              WHERE destination.team_id = $2
+                AND destination.name = source.name
+          )
+        "#,
+    )
+    .bind(team_id)
+    .bind(default_team_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?;
+
+    sqlx::query(
+        r#"
+        DELETE FROM tags source
+        WHERE source.team_id = $1
+          AND EXISTS (
+              SELECT 1
+              FROM tags destination
+              WHERE destination.team_id = $2
+                AND destination.name = source.name
+          )
+        "#,
+    )
+    .bind(team_id)
+    .bind(default_team_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?;
+
+    sqlx::query("UPDATE tags SET team_id = $2 WHERE team_id = $1")
+        .bind(team_id)
+        .bind(default_team_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| Error::msg(e.to_string()))?;
+
+    sqlx::query("DELETE FROM team_members WHERE team_id = $1")
+        .bind(team_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| Error::msg(e.to_string()))?;
+
+    let deleted_at: chrono::DateTime<chrono::Utc> = sqlx::query_scalar(
+        r#"
+        UPDATE teams
+        SET deleted_at = now(), updated_at = now()
+        WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL
+        RETURNING deleted_at
+        "#,
+    )
+    .bind(team_id)
+    .bind(organization_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?
+    .ok_or(Error::NotFound)?;
+
+    record_audit(
+        &mut tx,
+        organization_id,
+        Some(actor_id),
+        "team.deleted",
+        json!({
+            "team_id": team_id,
+            "name": team.name,
+            "deleted_at": deleted_at,
+            "disposition": "move_to_default",
+        }),
+    )
+    .await?;
+    tx.commit().await.map_err(|e| Error::msg(e.to_string()))
 }
 
 /// Undo a team soft-delete within the grace window (restores content stamped with the team).
