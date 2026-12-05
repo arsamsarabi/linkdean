@@ -50,6 +50,7 @@ import {
   useVerifyOrganizationDomain,
 } from '@/hooks'
 import { OrganizationAuditPanel } from './OrganizationAuditPanel'
+import { OrganizationGeneralPanel } from './OrganizationGeneralPanel'
 
 function joinUrl(code: string): string {
   const base = typeof window !== 'undefined' ? window.location.origin : ''
@@ -90,7 +91,7 @@ export function OrganizationSettingsPage(): ReactElement {
   const revokeScimToken = useRevokeOrganizationScimToken(id)
   const [confirmName, setConfirmName] = useState('')
   const [freshScimToken, setFreshScimToken] = useState<string | null>(null)
-  const [tab, setTab] = useState<string | null>('members')
+  const [tab, setTab] = useState<string | null>('general')
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState<'admin' | 'member' | 'guest'>('member')
   const [inviteGuestTeamId, setInviteGuestTeamId] = useState<string | null>(null)
@@ -162,6 +163,7 @@ export function OrganizationSettingsPage(): ReactElement {
       {canAdmin && !pendingDelete ? (
         <Tabs value={tab} onChange={setTab}>
           <Tabs.List>
+            <Tabs.Tab value="general">General</Tabs.Tab>
             <Tabs.Tab value="members">Members</Tabs.Tab>
             <Tabs.Tab value="teams">Teams</Tabs.Tab>
             <Tabs.Tab value="invite-links">Invite links</Tabs.Tab>
@@ -170,6 +172,10 @@ export function OrganizationSettingsPage(): ReactElement {
             <Tabs.Tab value="audit">Audit log</Tabs.Tab>
             <Tabs.Tab value="danger">Danger zone</Tabs.Tab>
           </Tabs.List>
+
+          <Tabs.Panel value="general" pt="md">
+            <OrganizationGeneralPanel organizationId={id} />
+          </Tabs.Panel>
 
           <Tabs.Panel value="members" pt="md">
             <Stack gap="lg" maw={720}>
