@@ -4,6 +4,8 @@ Every release cuts a section: on release, rename `[Unreleased]` to the new versi
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-05
+
 ### Added
 
 - **Remove archive** on the bookmark menu, Peek and the drawer Archive section (confirm then delete copies).
