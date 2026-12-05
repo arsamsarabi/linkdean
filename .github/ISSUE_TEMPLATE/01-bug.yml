@@ -63,8 +63,8 @@ body:
     id: version
     attributes:
       label: Version
-      description: Image tag (e.g. `1.0.2`), sidebar version, or commit if building from source. Required for self-hosted.
-      placeholder: 1.0.2
+      description: Image tag (e.g. `1.0.3`), sidebar version, or commit if building from source. Required for self-hosted.
+      placeholder: 1.0.3
   - type: textarea
     id: setup
     attributes:
