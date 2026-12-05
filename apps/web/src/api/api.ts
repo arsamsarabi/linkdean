@@ -416,6 +416,12 @@ export const api = {
   getOrganization: (id: string): Promise<OrganizationWorkspace> =>
     req(`/organizations/${id}`, {}, organizationWorkspaceSchema),
 
+  patchOrganization: (
+    id: string,
+    body: { name: string; description?: string | null; icon?: string | null }
+  ): Promise<OrganizationWorkspace> =>
+    req(`/organizations/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, organizationWorkspaceSchema),
+
   listOrganizationMembers: (id: string): Promise<OrganizationMemberView[]> =>
     req(`/organizations/${id}/members`, {}, z.array(organizationMemberViewSchema)),
 
@@ -440,11 +446,25 @@ export const api = {
   rejectOrganizationInvite: (inviteId: string): Promise<{ ok: boolean }> =>
     req(`/organization-invites/${inviteId}/reject`, { method: 'POST' }, okSchema),
 
-  listOrganizationTeams: (id: string): Promise<TeamView[]> =>
-    req(`/organizations/${id}/teams`, {}, z.array(teamViewSchema)),
+  listOrganizationTeams: (id: string, opts?: { includeDeleted?: boolean }): Promise<TeamView[]> =>
+    req(
+      `/organizations/${id}/teams${opts?.includeDeleted ? '?include_deleted=true' : ''}`,
+      {},
+      z.array(teamViewSchema)
+    ),
 
-  createOrganizationTeam: (id: string, body: { name: string }): Promise<TeamView> =>
+  createOrganizationTeam: (
+    id: string,
+    body: { name: string; description?: string | null; icon?: string | null }
+  ): Promise<TeamView> =>
     req(`/organizations/${id}/teams`, { method: 'POST', body: JSON.stringify(body) }, teamViewSchema),
+
+  patchOrganizationTeam: (
+    id: string,
+    teamId: string,
+    body: { name: string; description?: string | null; icon?: string | null }
+  ): Promise<TeamView> =>
+    req(`/organizations/${id}/teams/${teamId}`, { method: 'PATCH', body: JSON.stringify(body) }, teamViewSchema),
 
   archiveOrganizationTeam: (id: string, teamId: string): Promise<TeamView> =>
     req(`/organizations/${id}/teams/${teamId}/archive`, { method: 'POST' }, teamViewSchema),
@@ -452,8 +472,12 @@ export const api = {
   unarchiveOrganizationTeam: (id: string, teamId: string): Promise<TeamView> =>
     req(`/organizations/${id}/teams/${teamId}/unarchive`, { method: 'POST' }, teamViewSchema),
 
-  deleteOrganizationTeam: (id: string, teamId: string): Promise<{ ok: boolean }> =>
-    req(`/organizations/${id}/teams/${teamId}`, { method: 'DELETE' }, okSchema),
+  deleteOrganizationTeam: (
+    id: string,
+    teamId: string,
+    disposition: 'soft_delete' | 'move_to_default' = 'soft_delete'
+  ): Promise<{ ok: boolean }> =>
+    req(`/organizations/${id}/teams/${teamId}?disposition=${disposition}`, { method: 'DELETE' }, okSchema),
 
   restoreOrganizationTeam: (id: string, teamId: string): Promise<TeamView> =>
     req(`/organizations/${id}/teams/${teamId}/restore`, { method: 'POST' }, teamViewSchema),

@@ -60,7 +60,7 @@ export function OrganizationSettingsPage(): ReactElement {
   const { id } = useParams({ from: '/_app/organizations/$id' })
   const org = useOrganization(id)
   const members = useOrganizationMembers(id)
-  const teams = useOrganizationTeams(id)
+  const teams = useOrganizationTeams(id, { includeDeleted: true })
   const emailInvites = useOrganizationInvites(id)
   const createEmailInvite = useCreateOrganizationInvite(id)
   const revokeEmailInvite = useRevokeOrganizationInvite(id)
@@ -350,10 +350,13 @@ export function OrganizationSettingsPage(): ReactElement {
                         leftSection={<IconTrash size={14} />}
                         loading={deleteTeam.isPending}
                         onClick={() =>
-                          deleteTeam.mutate(t.id, {
-                            onSuccess: () => notifications.show({ message: 'Team deleted' }),
-                            onError: (e) => notifications.show({ color: 'red', message: String(e) }),
-                          })
+                          deleteTeam.mutate(
+                            { teamId: t.id },
+                            {
+                              onSuccess: () => notifications.show({ message: 'Team deleted' }),
+                              onError: (e) => notifications.show({ color: 'red', message: String(e) }),
+                            }
+                          )
                         }
                       >
                         Delete

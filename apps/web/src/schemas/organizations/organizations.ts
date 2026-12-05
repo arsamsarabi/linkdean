@@ -6,6 +6,8 @@ export const teamRoleSchema = z.enum(['maintainer', 'editor', 'viewer'])
 export const organizationWorkspaceSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
+  description: z.string().nullish(),
+  icon: z.string().nullish(),
   role: organizationRoleSchema,
   deleted_at: z.string().nullish(),
   invite_links_enabled: z.boolean(),
@@ -38,6 +40,8 @@ export const teamViewSchema = z.object({
   id: z.string().uuid(),
   organization_id: z.string().uuid(),
   name: z.string(),
+  description: z.string().nullish(),
+  icon: z.string().nullish(),
   is_default: z.boolean(),
   archived_at: z.string().nullable(),
   deleted_at: z.string().nullish(),

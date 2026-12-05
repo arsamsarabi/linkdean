@@ -25,10 +25,11 @@ export function useOrganizationMembers(id: string | undefined) {
   })
 }
 
-export function useOrganizationTeams(id: string | undefined) {
+export function useOrganizationTeams(id: string | undefined, opts?: { includeDeleted?: boolean }) {
+  const includeDeleted = opts?.includeDeleted ?? false
   return useQuery({
-    queryKey: ['organizations', id, 'teams'],
-    queryFn: () => api.listOrganizationTeams(id!),
+    queryKey: ['organizations', id, 'teams', { includeDeleted }],
+    queryFn: () => api.listOrganizationTeams(id!, { includeDeleted }),
     enabled: !!id,
   })
 }
@@ -92,6 +93,33 @@ export function useCreateOrganization() {
   return useMutation({
     mutationFn: (name: string) => api.createOrganization({ name }),
     onSuccess: () => invalidateOrg(qc),
+  })
+}
+
+export function usePatchOrganization(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { name: string; description?: string | null; icon?: string | null }) =>
+      api.patchOrganization(id, body),
+    onSuccess: () => invalidateOrg(qc, id),
+  })
+}
+
+export function useCreateOrganizationTeam(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { name: string; description?: string | null; icon?: string | null }) =>
+      api.createOrganizationTeam(id, body),
+    onSuccess: () => invalidateOrg(qc, id),
+  })
+}
+
+export function usePatchOrganizationTeam(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { teamId: string; body: { name: string; description?: string | null; icon?: string | null } }) =>
+      api.patchOrganizationTeam(id, args.teamId, args.body),
+    onSuccess: () => invalidateOrg(qc, id),
   })
 }
 
@@ -190,7 +218,8 @@ export function useUnarchiveTeam(orgId: string) {
 export function useDeleteTeam(orgId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (teamId: string) => api.deleteOrganizationTeam(orgId, teamId),
+    mutationFn: (args: { teamId: string; disposition?: 'soft_delete' | 'move_to_default' }) =>
+      api.deleteOrganizationTeam(orgId, args.teamId, args.disposition),
     onSuccess: () => invalidateOrg(qc, orgId),
   })
 }
