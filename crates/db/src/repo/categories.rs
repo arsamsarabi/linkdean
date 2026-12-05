@@ -49,7 +49,7 @@ fn to_public_link_view(slug: Option<&str>) -> CategoryPublicLinkView {
 /// Allowlist of category icon keys. Keep in sync with
 /// `apps/web/src/lib/categories/categoryIcons.ts` (`CATEGORY_ICON_OPTIONS`).
 /// Empty / missing clears the icon; unknown keys are rejected (not silently dropped).
-fn normalize_category_icon(icon: Option<String>) -> Result<Option<String>> {
+pub(crate) fn normalize_category_icon(icon: Option<String>) -> Result<Option<String>> {
     const ALLOWED: &[&str] = &[
         "abacus",
         "accessible",

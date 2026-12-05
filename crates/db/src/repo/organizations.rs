@@ -10,6 +10,7 @@ use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 const MAX_NAME: usize = 80;
+const MAX_DESCRIPTION: usize = 500;
 const DEFAULT_TEAM_NAME: &str = "General";
 
 fn normalize_name(raw: &str) -> Result<String> {
@@ -21,6 +22,26 @@ fn normalize_name(raw: &str) -> Result<String> {
         return Err(Error::BadRequest(format!("name max {MAX_NAME} chars")));
     }
     Ok(name)
+}
+
+fn normalize_description(raw: Option<String>) -> Result<Option<String>> {
+    let Some(s) = raw else {
+        return Ok(None);
+    };
+    let t = s.trim().to_string();
+    if t.is_empty() {
+        return Ok(None);
+    }
+    if t.len() > MAX_DESCRIPTION {
+        return Err(Error::BadRequest(format!(
+            "description max {MAX_DESCRIPTION} chars"
+        )));
+    }
+    Ok(Some(t))
+}
+
+fn normalize_org_team_icon(icon: Option<String>) -> Result<Option<String>> {
+    super::categories::normalize_category_icon(icon)
 }
 
 fn parse_org_role(s: &str) -> Result<OrganizationRole> {
@@ -72,7 +93,7 @@ pub async fn create_organization(
         r#"
         INSERT INTO organizations (name)
         VALUES ($1)
-        RETURNING id, name, created_at, updated_at, deleted_at, invite_links_enabled
+        RETURNING id, name, description, icon, created_at, updated_at, deleted_at, invite_links_enabled
         "#,
     )
     .bind(&name)
@@ -96,7 +117,7 @@ pub async fn create_organization(
         r#"
         INSERT INTO teams (organization_id, name, is_default)
         VALUES ($1, $2, TRUE)
-        RETURNING id, organization_id, name, is_default, archived_at, deleted_at, created_at, updated_at
+        RETURNING id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
         "#,
     )
     .bind(org.id)
@@ -131,6 +152,8 @@ pub async fn create_organization(
     Ok(OrganizationWorkspace {
         id: org.id,
         name: org.name,
+        description: org.description,
+        icon: org.icon,
         role: OrganizationRole::Owner,
         deleted_at: None,
         invite_links_enabled: org.invite_links_enabled,
@@ -149,6 +172,8 @@ pub async fn list_organizations_for_user(
         (
             Uuid,
             String,
+            Option<String>,
+            Option<String>,
             String,
             Option<chrono::DateTime<chrono::Utc>>,
             bool,
@@ -157,7 +182,7 @@ pub async fn list_organizations_for_user(
         ),
     >(
         r#"
-        SELECT o.id, o.name, m.role, o.deleted_at, o.invite_links_enabled, o.created_at, o.updated_at
+        SELECT o.id, o.name, o.description, o.icon, m.role, o.deleted_at, o.invite_links_enabled, o.created_at, o.updated_at
         FROM organizations o
         INNER JOIN organization_members m ON m.organization_id = o.id
         WHERE m.user_id = $1
@@ -175,10 +200,22 @@ pub async fn list_organizations_for_user(
 
     rows.into_iter()
         .map(
-            |(id, name, role, deleted_at, invite_links_enabled, created_at, updated_at)| {
+            |(
+                id,
+                name,
+                description,
+                icon,
+                role,
+                deleted_at,
+                invite_links_enabled,
+                created_at,
+                updated_at,
+            )| {
                 Ok(OrganizationWorkspace {
                     id,
                     name,
+                    description,
+                    icon,
                     role: parse_org_role(&role)?,
                     deleted_at,
                     invite_links_enabled,
@@ -200,6 +237,8 @@ pub async fn get_organization_for_member(
         (
             Uuid,
             String,
+            Option<String>,
+            Option<String>,
             String,
             Option<chrono::DateTime<chrono::Utc>>,
             bool,
@@ -208,7 +247,7 @@ pub async fn get_organization_for_member(
         ),
     >(
         r#"
-        SELECT o.id, o.name, m.role, o.deleted_at, o.invite_links_enabled, o.created_at, o.updated_at
+        SELECT o.id, o.name, o.description, o.icon, m.role, o.deleted_at, o.invite_links_enabled, o.created_at, o.updated_at
         FROM organizations o
         INNER JOIN organization_members m ON m.organization_id = o.id
         WHERE o.id = $1
@@ -229,11 +268,13 @@ pub async fn get_organization_for_member(
     Ok(OrganizationWorkspace {
         id: row.0,
         name: row.1,
-        role: parse_org_role(&row.2)?,
-        deleted_at: row.3,
-        invite_links_enabled: row.4,
-        created_at: row.5,
-        updated_at: row.6,
+        description: row.2,
+        icon: row.3,
+        role: parse_org_role(&row.4)?,
+        deleted_at: row.5,
+        invite_links_enabled: row.6,
+        created_at: row.7,
+        updated_at: row.8,
     })
 }
 
@@ -649,7 +690,7 @@ pub async fn list_teams_for_member(
 
     let teams = sqlx::query_as::<_, Team>(
         r#"
-        SELECT id, organization_id, name, is_default, archived_at, deleted_at, created_at, updated_at
+        SELECT id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
         FROM teams
         WHERE organization_id = $1
           AND deleted_at IS NULL
@@ -688,17 +729,7 @@ pub async fn list_teams_for_member(
             }
         };
 
-        out.push(TeamView {
-            id: team.id,
-            organization_id: team.organization_id,
-            name: team.name,
-            is_default: team.is_default,
-            archived_at: team.archived_at,
-            deleted_at: team.deleted_at,
-            role,
-            created_at: team.created_at,
-            updated_at: team.updated_at,
-        });
+        out.push(team_to_view(team, role));
     }
     Ok(out)
 }
@@ -711,18 +742,22 @@ pub async fn create_team(
 ) -> Result<TeamView> {
     require_org_role(pool, actor_id, organization_id, OrganizationRole::Admin).await?;
     let name = normalize_name(&req.name)?;
+    let description = normalize_description(req.description)?;
+    let icon = normalize_org_team_icon(req.icon)?;
 
     let mut tx = pool.begin().await.map_err(|e| Error::msg(e.to_string()))?;
 
     let team = sqlx::query_as::<_, Team>(
         r#"
-        INSERT INTO teams (organization_id, name, is_default)
-        VALUES ($1, $2, FALSE)
-        RETURNING id, organization_id, name, is_default, archived_at, deleted_at, created_at, updated_at
+        INSERT INTO teams (organization_id, name, is_default, description, icon)
+        VALUES ($1, $2, FALSE, $3, $4)
+        RETURNING id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
         "#,
     )
     .bind(organization_id)
     .bind(&name)
+    .bind(&description)
+    .bind(&icon)
     .fetch_one(&mut *tx)
     .await
     .map_err(|e| Error::msg(e.to_string()))?;
@@ -738,17 +773,7 @@ pub async fn create_team(
 
     tx.commit().await.map_err(|e| Error::msg(e.to_string()))?;
 
-    Ok(TeamView {
-        id: team.id,
-        organization_id: team.organization_id,
-        name: team.name,
-        is_default: team.is_default,
-        archived_at: team.archived_at,
-        deleted_at: team.deleted_at,
-        role: Some(TeamRole::Maintainer),
-        created_at: team.created_at,
-        updated_at: team.updated_at,
-    })
+    Ok(team_to_view(team, Some(TeamRole::Maintainer)))
 }
 
 /// Effective team role for `user_id` on `team_id`.
@@ -885,7 +910,7 @@ const AUDIT_RETENTION_DAYS: i64 = 365;
 async fn load_team_in_org(pool: &PgPool, organization_id: Uuid, team_id: Uuid) -> Result<Team> {
     sqlx::query_as::<_, Team>(
         r#"
-        SELECT id, organization_id, name, is_default, archived_at, deleted_at, created_at, updated_at
+        SELECT id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
         FROM teams
         WHERE id = $1 AND organization_id = $2
         "#,
@@ -903,6 +928,8 @@ fn team_to_view(team: Team, role: Option<TeamRole>) -> TeamView {
         id: team.id,
         organization_id: team.organization_id,
         name: team.name,
+        description: team.description,
+        icon: team.icon,
         is_default: team.is_default,
         archived_at: team.archived_at,
         deleted_at: team.deleted_at,
@@ -935,7 +962,7 @@ pub async fn archive_team(
         UPDATE teams
         SET archived_at = now(), updated_at = now()
         WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL AND archived_at IS NULL
-        RETURNING id, organization_id, name, is_default, archived_at, deleted_at, created_at, updated_at
+        RETURNING id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
         "#,
     )
     .bind(team_id)
@@ -980,7 +1007,7 @@ pub async fn restore_archived_team(
         UPDATE teams
         SET archived_at = NULL, updated_at = now()
         WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL
-        RETURNING id, organization_id, name, is_default, archived_at, deleted_at, created_at, updated_at
+        RETURNING id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
         "#,
     )
     .bind(team_id)
@@ -1084,7 +1111,7 @@ pub async fn restore_deleted_team(
         UPDATE teams
         SET deleted_at = NULL, updated_at = now()
         WHERE id = $1 AND organization_id = $2 AND deleted_at IS NOT NULL
-        RETURNING id, organization_id, name, is_default, archived_at, deleted_at, created_at, updated_at
+        RETURNING id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
         "#,
     )
     .bind(team_id)
@@ -1205,7 +1232,7 @@ pub async fn restore_organization(
         UPDATE organizations
         SET deleted_at = NULL, updated_at = now()
         WHERE id = $1 AND deleted_at IS NOT NULL
-        RETURNING id, name, created_at, updated_at, deleted_at, invite_links_enabled
+        RETURNING id, name, description, icon, created_at, updated_at, deleted_at, invite_links_enabled
         "#,
     )
     .bind(organization_id)
@@ -1229,6 +1256,8 @@ pub async fn restore_organization(
     Ok(OrganizationWorkspace {
         id: org.id,
         name: org.name,
+        description: org.description,
+        icon: org.icon,
         role: OrganizationRole::Owner,
         deleted_at: None,
         invite_links_enabled: org.invite_links_enabled,
