@@ -4,6 +4,8 @@ Every release cuts a section: on release, rename `[Unreleased]` to the new versi
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-05
+
 ### Added
 
 - Organization and team profiles now support descriptions and icons through create/patch APIs and **General** / **Teams** settings UI; deleting a non-default team can either move its shared content into **General** or keep the team and content recoverable for 30 days.
