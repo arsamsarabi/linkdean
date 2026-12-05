@@ -101,6 +101,8 @@ impl TeamRole {
 pub struct Organization {
     pub id: Uuid,
     pub name: String,
+    pub description: Option<String>,
+    pub icon: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub deleted_at: Option<DateTime<Utc>>,
@@ -121,6 +123,8 @@ pub struct Team {
     pub id: Uuid,
     pub organization_id: Uuid,
     pub name: String,
+    pub description: Option<String>,
+    pub icon: Option<String>,
     pub is_default: bool,
     pub archived_at: Option<DateTime<Utc>>,
     pub deleted_at: Option<DateTime<Utc>>,
@@ -142,6 +146,10 @@ pub struct TeamMember {
 pub struct OrganizationWorkspace {
     pub id: Uuid,
     pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
     pub role: OrganizationRole,
     /// Set while the org is in the 30-day delete grace (owners only see these).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -166,6 +174,10 @@ pub struct TeamView {
     pub id: Uuid,
     pub organization_id: Uuid,
     pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
     pub is_default: bool,
     pub archived_at: Option<DateTime<Utc>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -228,6 +240,37 @@ pub struct CreateOrganization {
 #[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
 pub struct CreateTeam {
     pub name: String,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub icon: Option<String>,
+}
+
+/// Full profile replace on Save (name required). Empty description/icon clear the field.
+#[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
+pub struct PatchOrganization {
+    pub name: String,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub icon: Option<String>,
+}
+
+/// Full profile replace on Save (name required). Empty description/icon clear the field.
+#[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
+pub struct PatchTeam {
+    pub name: String,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub icon: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TeamDeleteDisposition {
+    SoftDelete,
+    MoveToDefault,
 }
 
 #[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]

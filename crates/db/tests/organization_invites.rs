@@ -201,6 +201,8 @@ async fn guest_invite_requires_team_and_joins_only_that_team() {
         org.id,
         linkdean_core::CreateTeam {
             name: "External".into(),
+            description: None,
+            icon: None,
         },
     )
     .await

@@ -86,7 +86,7 @@ Fixed now and used in the UI, API and docs, in American spelling.
 | A member leaves or is removed | Access ends at once. Content they added stays with the organization, attributed to them as "Former member". Their personal library is untouched. |
 | The last owner tries to leave | Blocked until someone else is made owner. |
 | A team is archived | Read-only, hidden from the switcher, can be restored. |
-| A team is deleted | Owners and admins only; never the default team. Content goes to the organization's Deleted items for the retention period (default 30 days), then is purged. |
+| A team is deleted | Owners and admins only; never the default team. They choose either **Move into General**, which moves the team's live folders, bookmarks, tags and dashboards into the default team before deleting it, or **Soft-delete for 30 days**, which keeps the team and its live content together for restore during the grace period. Members stay in the organization and personal libraries are untouched. |
 | The organization is deleted | Owners only, confirmed by typing the name. 30-day grace period with restore, then a hard purge. Every owner is emailed. Admins can export before or during the grace period. |
 | Content moves personal → team | The organization owns it, after the warning. |
 | Content moves team → personal | Copy only, never move. Admins can turn copying off. |
@@ -118,7 +118,7 @@ Fixed now and used in the UI, API and docs, in American spelling.
 - Solo users: unchanged.
 - Members of an organization get a **workspace switcher** at the top of the sidebar ("Personal", "Acme Inc."). Each workspace has its own sidebar, search and dashboards. The current workspace is always visible: the switcher shows the organization's name and logo, and the header is subtly tinted.
 - Inside an organization, the sidebar lists the user's teams, each expanding to its folder tree, the default team first. Restricted folders show a lock.
-- Organization settings for owners and admins: Members, Teams, Invite links, Policies, Audit log, Danger zone.
+- Organization settings for owners and admins: **General** edits the organization's name, description and icon; **Teams** lists active, archived and soft-deleted teams and provides create/edit drawers for each team's name, description and icon, plus archive, restore and both delete dispositions. Other sections are Members, Invite links, Policies, Audit log and Danger zone.
 - Search covers the current workspace by default, with an "all my workspaces" toggle.
 - Capture (paste, the future browser extension) saves to the current workspace, with a picker.
 

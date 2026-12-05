@@ -15,12 +15,11 @@ import {
   Title,
 } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconBuilding, IconTrash } from '@tabler/icons-react'
+import { IconBuilding } from '@tabler/icons-react'
 import { useParams } from '@tanstack/react-router'
 import { QueryErrorAlert } from '@/components'
 import {
   useApproveDomainJoinRequest,
-  useArchiveTeam,
   useCreateOrganizationDomain,
   useCreateOrganizationInvite,
   useCreateOrganizationInviteLink,
@@ -28,7 +27,6 @@ import {
   useDeleteOrganization,
   useDeleteOrganizationDomain,
   useDeleteOrganizationSso,
-  useDeleteTeam,
   useDenyDomainJoinRequest,
   useOrganization,
   useOrganizationDomainJoinRequests,
@@ -45,11 +43,12 @@ import {
   useRevokeOrganizationInvite,
   useRevokeOrganizationInviteLink,
   useRevokeOrganizationScimToken,
-  useUnarchiveTeam,
   useUpsertOrganizationSso,
   useVerifyOrganizationDomain,
 } from '@/hooks'
 import { OrganizationAuditPanel } from './OrganizationAuditPanel'
+import { OrganizationGeneralPanel } from './OrganizationGeneralPanel'
+import { OrganizationTeamsPanel } from './OrganizationTeamsPanel'
 
 function joinUrl(code: string): string {
   const base = typeof window !== 'undefined' ? window.location.origin : ''
@@ -68,9 +67,6 @@ export function OrganizationSettingsPage(): ReactElement {
   const inviteLinks = useOrganizationInviteLinks(id, linksEnabled)
   const delOrg = useDeleteOrganization(id)
   const restoreOrg = useRestoreOrganization(id)
-  const archiveTeam = useArchiveTeam(id)
-  const unarchiveTeam = useUnarchiveTeam(id)
-  const deleteTeam = useDeleteTeam(id)
   const patchLinks = usePatchOrganizationInviteLinks(id)
   const createLink = useCreateOrganizationInviteLink(id)
   const revokeLink = useRevokeOrganizationInviteLink(id)
@@ -90,7 +86,7 @@ export function OrganizationSettingsPage(): ReactElement {
   const revokeScimToken = useRevokeOrganizationScimToken(id)
   const [confirmName, setConfirmName] = useState('')
   const [freshScimToken, setFreshScimToken] = useState<string | null>(null)
-  const [tab, setTab] = useState<string | null>('members')
+  const [tab, setTab] = useState<string | null>('general')
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState<'admin' | 'member' | 'guest'>('member')
   const [inviteGuestTeamId, setInviteGuestTeamId] = useState<string | null>(null)
@@ -162,6 +158,7 @@ export function OrganizationSettingsPage(): ReactElement {
       {canAdmin && !pendingDelete ? (
         <Tabs value={tab} onChange={setTab}>
           <Tabs.List>
+            <Tabs.Tab value="general">General</Tabs.Tab>
             <Tabs.Tab value="members">Members</Tabs.Tab>
             <Tabs.Tab value="teams">Teams</Tabs.Tab>
             <Tabs.Tab value="invite-links">Invite links</Tabs.Tab>
@@ -170,6 +167,10 @@ export function OrganizationSettingsPage(): ReactElement {
             <Tabs.Tab value="audit">Audit log</Tabs.Tab>
             <Tabs.Tab value="danger">Danger zone</Tabs.Tab>
           </Tabs.List>
+
+          <Tabs.Panel value="general" pt="md">
+            <OrganizationGeneralPanel organizationId={id} />
+          </Tabs.Panel>
 
           <Tabs.Panel value="members" pt="md">
             <Stack gap="lg" maw={720}>
@@ -306,63 +307,7 @@ export function OrganizationSettingsPage(): ReactElement {
           </Tabs.Panel>
 
           <Tabs.Panel value="teams" pt="md">
-            <Stack gap="sm">
-              {(teams.data ?? []).map((t) => (
-                <Group key={t.id} justify="space-between">
-                  <Text>
-                    {t.name}
-                    {t.is_default ? ' (default)' : ''}
-                    {t.archived_at ? ' — archived' : ''}
-                  </Text>
-                  <Group gap="xs">
-                    {t.archived_at ? (
-                      <Button
-                        size="xs"
-                        variant="light"
-                        loading={unarchiveTeam.isPending}
-                        onClick={() =>
-                          unarchiveTeam.mutate(t.id, {
-                            onError: (e) => notifications.show({ color: 'red', message: String(e) }),
-                          })
-                        }
-                      >
-                        Restore
-                      </Button>
-                    ) : (
-                      <Button
-                        size="xs"
-                        variant="light"
-                        loading={archiveTeam.isPending}
-                        onClick={() =>
-                          archiveTeam.mutate(t.id, {
-                            onError: (e) => notifications.show({ color: 'red', message: String(e) }),
-                          })
-                        }
-                      >
-                        Archive
-                      </Button>
-                    )}
-                    {!t.is_default ? (
-                      <Button
-                        size="xs"
-                        color="red"
-                        variant="light"
-                        leftSection={<IconTrash size={14} />}
-                        loading={deleteTeam.isPending}
-                        onClick={() =>
-                          deleteTeam.mutate(t.id, {
-                            onSuccess: () => notifications.show({ message: 'Team deleted' }),
-                            onError: (e) => notifications.show({ color: 'red', message: String(e) }),
-                          })
-                        }
-                      >
-                        Delete
-                      </Button>
-                    ) : null}
-                  </Group>
-                </Group>
-              ))}
-            </Stack>
+            <OrganizationTeamsPanel organizationId={id} />
           </Tabs.Panel>
 
           <Tabs.Panel value="invite-links" pt="md">
@@ -825,7 +770,10 @@ export function OrganizationSettingsPage(): ReactElement {
           <Tabs.Panel value="danger" pt="md">
             {org.data?.role === 'owner' ? (
               <Stack gap="sm" maw={420}>
-                <Text size="sm">Type the organization name to schedule deletion. You can restore within 30 days.</Text>
+                <Text size="sm">
+                  Type the organization name to schedule deletion. After the 30-day grace period, members lose access to
+                  this workspace. Their personal libraries stay intact.
+                </Text>
                 <TextInput
                   label="Confirm name"
                   value={confirmName}

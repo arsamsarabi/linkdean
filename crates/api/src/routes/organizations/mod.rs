@@ -15,11 +15,12 @@ use linkdean_core::{
     DomainJoinResponse, ListOrganizationAuditQuery, OrganizationAuditEventView,
     OrganizationDomainJoinRequestView, OrganizationDomainSuggestion, OrganizationDomainView,
     OrganizationInviteLinkView, OrganizationInviteView, OrganizationMemberView,
-    OrganizationScimTokenView, OrganizationSsoConfigView, OrganizationWorkspace,
-    PatchOrganizationDomain, PatchOrganizationInviteLinks, PatchOrganizationMember, TeamView,
-    UpsertOrganizationSso,
+    OrganizationScimTokenView, OrganizationSsoConfigView, OrganizationWorkspace, PatchOrganization,
+    PatchOrganizationDomain, PatchOrganizationInviteLinks, PatchOrganizationMember, PatchTeam,
+    TeamView, UpsertOrganizationSso,
 };
-use linkdean_db as db;
+use linkdean_db::{self as db, TeamDeleteDisposition};
+use serde::Deserialize;
 use serde_json::{json, Value};
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
@@ -27,9 +28,10 @@ use uuid::Uuid;
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list, create))
-        .routes(routes!(get, leave))
+        .routes(routes!(get, patch, leave))
         .routes(routes!(list_members, patch_member, remove_member))
         .routes(routes!(list_teams, create_team))
+        .routes(routes!(patch_team))
         .routes(routes!(list_invites, create_invite, revoke_invite))
         .routes(routes!(list_invite_links, create_invite_link))
         .routes(routes!(revoke_invite_link))
@@ -120,6 +122,31 @@ async fn get(
 ) -> ApiResult<Json<OrganizationWorkspace>> {
     Ok(Json(
         db::get_organization_for_member(&state.pool, user.id, id).await?,
+    ))
+}
+
+#[utoipa::path(
+    patch,
+    operation_id = "organizations_patch",
+    path = "/organizations/{id}",
+    tag = "organizations",
+    params(("id" = Uuid, Path)),
+    request_body = PatchOrganization,
+    responses(
+        (status = 200, description = "OK", body = OrganizationWorkspace),
+        (status = "4XX", description = "Client error", body = crate::error::ErrorBody),
+        (status = "5XX", description = "Server error", body = crate::error::ErrorBody),
+    ),
+    security(("api_key" = []), ("session_cookie" = [])),
+)]
+async fn patch(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    Path(id): Path<Uuid>,
+    Json(req): Json<PatchOrganization>,
+) -> ApiResult<Json<OrganizationWorkspace>> {
+    Ok(Json(
+        db::patch_organization(&state.pool, user.id, id, req).await?,
     ))
 }
 
@@ -219,7 +246,10 @@ async fn remove_member(
     operation_id = "organizations_list_teams",
     path = "/organizations/{id}/teams",
     tag = "organizations",
-    params(("id" = Uuid, Path)),
+    params(
+        ("id" = Uuid, Path),
+        ("include_deleted" = Option<bool>, Query, description = "Include soft-deleted teams (organization admins only)")
+    ),
     responses(
         (status = 200, description = "OK", body = Vec<TeamView>),
         (status = "4XX", description = "Client error", body = crate::error::ErrorBody),
@@ -231,10 +261,20 @@ async fn list_teams(
     State(state): State<AppState>,
     AuthUser(user): AuthUser,
     Path(id): Path<Uuid>,
+    Query(query): Query<ListTeamsQuery>,
 ) -> ApiResult<Json<Vec<TeamView>>> {
-    Ok(Json(
-        db::list_teams_for_member(&state.pool, user.id, id).await?,
-    ))
+    let teams = if query.include_deleted {
+        db::list_teams_for_admin(&state.pool, user.id, id, true).await?
+    } else {
+        db::list_teams_for_member(&state.pool, user.id, id).await?
+    };
+    Ok(Json(teams))
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct ListTeamsQuery {
+    #[serde(default)]
+    include_deleted: bool,
 }
 
 #[utoipa::path(
@@ -243,6 +283,7 @@ async fn list_teams(
     path = "/organizations/{id}/teams",
     tag = "organizations",
     params(("id" = Uuid, Path)),
+    request_body = CreateTeam,
     responses(
         (status = 200, description = "OK", body = TeamView),
         (status = "4XX", description = "Client error", body = crate::error::ErrorBody),
@@ -257,6 +298,31 @@ async fn create_team(
     Json(req): Json<CreateTeam>,
 ) -> ApiResult<Json<TeamView>> {
     Ok(Json(db::create_team(&state.pool, user.id, id, req).await?))
+}
+
+#[utoipa::path(
+    patch,
+    operation_id = "organizations_patch_team",
+    path = "/organizations/{id}/teams/{team_id}",
+    tag = "organizations",
+    params(("id" = Uuid, Path), ("team_id" = Uuid, Path)),
+    request_body = PatchTeam,
+    responses(
+        (status = 200, description = "OK", body = TeamView),
+        (status = "4XX", description = "Client error", body = crate::error::ErrorBody),
+        (status = "5XX", description = "Server error", body = crate::error::ErrorBody),
+    ),
+    security(("api_key" = []), ("session_cookie" = [])),
+)]
+async fn patch_team(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    Path((id, team_id)): Path<(Uuid, Uuid)>,
+    Json(req): Json<PatchTeam>,
+) -> ApiResult<Json<TeamView>> {
+    Ok(Json(
+        db::patch_team(&state.pool, user.id, id, team_id, req).await?,
+    ))
 }
 
 #[utoipa::path(
@@ -913,6 +979,12 @@ async fn restore_archived_team(
     ))
 }
 
+#[derive(Debug, Deserialize)]
+struct DeleteTeamQuery {
+    #[serde(default)]
+    disposition: Option<TeamDeleteDisposition>,
+}
+
 #[utoipa::path(
     delete,
     operation_id = "organizations_delete_team",
@@ -930,8 +1002,26 @@ async fn delete_team(
     State(state): State<AppState>,
     AuthUser(user): AuthUser,
     Path((id, team_id)): Path<(Uuid, Uuid)>,
+    Query(query): Query<DeleteTeamQuery>,
 ) -> ApiResult<Json<Value>> {
-    db::soft_delete_team(&state.pool, user.id, id, team_id).await?;
+    match query
+        .disposition
+        .unwrap_or(TeamDeleteDisposition::SoftDelete)
+    {
+        TeamDeleteDisposition::SoftDelete => {
+            db::soft_delete_team(&state.pool, user.id, id, team_id).await?;
+        }
+        TeamDeleteDisposition::MoveToDefault => {
+            db::delete_team_with_disposition(
+                &state.pool,
+                user.id,
+                id,
+                team_id,
+                TeamDeleteDisposition::MoveToDefault,
+            )
+            .await?;
+        }
+    }
     Ok(Json(json!({ "ok": true })))
 }
 

@@ -2,15 +2,23 @@
 
 use linkdean_core::{
     CreateOrganization, CreateTeam, Error, Organization, OrganizationMember,
-    OrganizationMemberView, OrganizationRole, OrganizationWorkspace, Result, Team, TeamRole,
-    TeamView, User,
+    OrganizationMemberView, OrganizationRole, OrganizationWorkspace, PatchOrganization, PatchTeam,
+    Result, Team, TeamRole, TeamView, User,
 };
 use serde_json::json;
 use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 const MAX_NAME: usize = 80;
+const MAX_DESCRIPTION: usize = 500;
 const DEFAULT_TEAM_NAME: &str = "General";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TeamDeleteDisposition {
+    SoftDelete,
+    MoveToDefault,
+}
 
 fn normalize_name(raw: &str) -> Result<String> {
     let name = raw.trim().to_string();
@@ -21,6 +29,26 @@ fn normalize_name(raw: &str) -> Result<String> {
         return Err(Error::BadRequest(format!("name max {MAX_NAME} chars")));
     }
     Ok(name)
+}
+
+fn normalize_description(raw: Option<String>) -> Result<Option<String>> {
+    let Some(s) = raw else {
+        return Ok(None);
+    };
+    let t = s.trim().to_string();
+    if t.is_empty() {
+        return Ok(None);
+    }
+    if t.len() > MAX_DESCRIPTION {
+        return Err(Error::BadRequest(format!(
+            "description max {MAX_DESCRIPTION} chars"
+        )));
+    }
+    Ok(Some(t))
+}
+
+fn normalize_org_team_icon(icon: Option<String>) -> Result<Option<String>> {
+    super::categories::normalize_category_icon(icon)
 }
 
 fn parse_org_role(s: &str) -> Result<OrganizationRole> {
@@ -72,7 +100,7 @@ pub async fn create_organization(
         r#"
         INSERT INTO organizations (name)
         VALUES ($1)
-        RETURNING id, name, created_at, updated_at, deleted_at, invite_links_enabled
+        RETURNING id, name, description, icon, created_at, updated_at, deleted_at, invite_links_enabled
         "#,
     )
     .bind(&name)
@@ -96,7 +124,7 @@ pub async fn create_organization(
         r#"
         INSERT INTO teams (organization_id, name, is_default)
         VALUES ($1, $2, TRUE)
-        RETURNING id, organization_id, name, is_default, archived_at, deleted_at, created_at, updated_at
+        RETURNING id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
         "#,
     )
     .bind(org.id)
@@ -131,6 +159,8 @@ pub async fn create_organization(
     Ok(OrganizationWorkspace {
         id: org.id,
         name: org.name,
+        description: org.description,
+        icon: org.icon,
         role: OrganizationRole::Owner,
         deleted_at: None,
         invite_links_enabled: org.invite_links_enabled,
@@ -149,6 +179,8 @@ pub async fn list_organizations_for_user(
         (
             Uuid,
             String,
+            Option<String>,
+            Option<String>,
             String,
             Option<chrono::DateTime<chrono::Utc>>,
             bool,
@@ -157,7 +189,7 @@ pub async fn list_organizations_for_user(
         ),
     >(
         r#"
-        SELECT o.id, o.name, m.role, o.deleted_at, o.invite_links_enabled, o.created_at, o.updated_at
+        SELECT o.id, o.name, o.description, o.icon, m.role, o.deleted_at, o.invite_links_enabled, o.created_at, o.updated_at
         FROM organizations o
         INNER JOIN organization_members m ON m.organization_id = o.id
         WHERE m.user_id = $1
@@ -175,10 +207,22 @@ pub async fn list_organizations_for_user(
 
     rows.into_iter()
         .map(
-            |(id, name, role, deleted_at, invite_links_enabled, created_at, updated_at)| {
+            |(
+                id,
+                name,
+                description,
+                icon,
+                role,
+                deleted_at,
+                invite_links_enabled,
+                created_at,
+                updated_at,
+            )| {
                 Ok(OrganizationWorkspace {
                     id,
                     name,
+                    description,
+                    icon,
                     role: parse_org_role(&role)?,
                     deleted_at,
                     invite_links_enabled,
@@ -200,6 +244,8 @@ pub async fn get_organization_for_member(
         (
             Uuid,
             String,
+            Option<String>,
+            Option<String>,
             String,
             Option<chrono::DateTime<chrono::Utc>>,
             bool,
@@ -208,7 +254,7 @@ pub async fn get_organization_for_member(
         ),
     >(
         r#"
-        SELECT o.id, o.name, m.role, o.deleted_at, o.invite_links_enabled, o.created_at, o.updated_at
+        SELECT o.id, o.name, o.description, o.icon, m.role, o.deleted_at, o.invite_links_enabled, o.created_at, o.updated_at
         FROM organizations o
         INNER JOIN organization_members m ON m.organization_id = o.id
         WHERE o.id = $1
@@ -229,11 +275,69 @@ pub async fn get_organization_for_member(
     Ok(OrganizationWorkspace {
         id: row.0,
         name: row.1,
-        role: parse_org_role(&row.2)?,
-        deleted_at: row.3,
-        invite_links_enabled: row.4,
-        created_at: row.5,
-        updated_at: row.6,
+        description: row.2,
+        icon: row.3,
+        role: parse_org_role(&row.4)?,
+        deleted_at: row.5,
+        invite_links_enabled: row.6,
+        created_at: row.7,
+        updated_at: row.8,
+    })
+}
+
+pub async fn patch_organization(
+    pool: &PgPool,
+    actor_id: Uuid,
+    organization_id: Uuid,
+    req: PatchOrganization,
+) -> Result<OrganizationWorkspace> {
+    let role = require_org_role(pool, actor_id, organization_id, OrganizationRole::Admin).await?;
+    let name = normalize_name(&req.name)?;
+    let description = normalize_description(req.description)?;
+    let icon = normalize_org_team_icon(req.icon)?;
+
+    let mut tx = pool.begin().await.map_err(|e| Error::msg(e.to_string()))?;
+    let org = sqlx::query_as::<_, Organization>(
+        r#"
+        UPDATE organizations
+        SET name = $2, description = $3, icon = $4, updated_at = now()
+        WHERE id = $1 AND deleted_at IS NULL
+        RETURNING id, name, description, icon, created_at, updated_at, deleted_at, invite_links_enabled
+        "#,
+    )
+    .bind(organization_id)
+    .bind(&name)
+    .bind(&description)
+    .bind(&icon)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?
+    .ok_or(Error::NotFound)?;
+
+    record_audit(
+        &mut tx,
+        organization_id,
+        Some(actor_id),
+        "organization.updated",
+        json!({
+            "name": org.name,
+            "description": org.description,
+            "icon": org.icon,
+        }),
+    )
+    .await?;
+    tx.commit().await.map_err(|e| Error::msg(e.to_string()))?;
+
+    Ok(OrganizationWorkspace {
+        id: org.id,
+        name: org.name,
+        description: org.description,
+        icon: org.icon,
+        role,
+        deleted_at: org.deleted_at,
+        invite_links_enabled: org.invite_links_enabled,
+        created_at: org.created_at,
+        updated_at: org.updated_at,
     })
 }
 
@@ -646,17 +750,38 @@ pub async fn list_teams_for_member(
 ) -> Result<Vec<TeamView>> {
     let org_role =
         require_org_role(pool, user_id, organization_id, OrganizationRole::Guest).await?;
+    list_teams_for_role(pool, user_id, organization_id, org_role, false).await
+}
 
+pub async fn list_teams_for_admin(
+    pool: &PgPool,
+    actor_id: Uuid,
+    organization_id: Uuid,
+    include_deleted: bool,
+) -> Result<Vec<TeamView>> {
+    let org_role =
+        require_org_role(pool, actor_id, organization_id, OrganizationRole::Admin).await?;
+    list_teams_for_role(pool, actor_id, organization_id, org_role, include_deleted).await
+}
+
+async fn list_teams_for_role(
+    pool: &PgPool,
+    user_id: Uuid,
+    organization_id: Uuid,
+    org_role: OrganizationRole,
+    include_deleted: bool,
+) -> Result<Vec<TeamView>> {
     let teams = sqlx::query_as::<_, Team>(
         r#"
-        SELECT id, organization_id, name, is_default, archived_at, deleted_at, created_at, updated_at
+        SELECT id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
         FROM teams
         WHERE organization_id = $1
-          AND deleted_at IS NULL
+          AND ($2 OR deleted_at IS NULL)
         ORDER BY is_default DESC, lower(name), id
         "#,
     )
     .bind(organization_id)
+    .bind(include_deleted)
     .fetch_all(pool)
     .await
     .map_err(|e| Error::msg(e.to_string()))?;
@@ -688,17 +813,7 @@ pub async fn list_teams_for_member(
             }
         };
 
-        out.push(TeamView {
-            id: team.id,
-            organization_id: team.organization_id,
-            name: team.name,
-            is_default: team.is_default,
-            archived_at: team.archived_at,
-            deleted_at: team.deleted_at,
-            role,
-            created_at: team.created_at,
-            updated_at: team.updated_at,
-        });
+        out.push(team_to_view(team, role));
     }
     Ok(out)
 }
@@ -711,18 +826,22 @@ pub async fn create_team(
 ) -> Result<TeamView> {
     require_org_role(pool, actor_id, organization_id, OrganizationRole::Admin).await?;
     let name = normalize_name(&req.name)?;
+    let description = normalize_description(req.description)?;
+    let icon = normalize_org_team_icon(req.icon)?;
 
     let mut tx = pool.begin().await.map_err(|e| Error::msg(e.to_string()))?;
 
     let team = sqlx::query_as::<_, Team>(
         r#"
-        INSERT INTO teams (organization_id, name, is_default)
-        VALUES ($1, $2, FALSE)
-        RETURNING id, organization_id, name, is_default, archived_at, deleted_at, created_at, updated_at
+        INSERT INTO teams (organization_id, name, is_default, description, icon)
+        VALUES ($1, $2, FALSE, $3, $4)
+        RETURNING id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
         "#,
     )
     .bind(organization_id)
     .bind(&name)
+    .bind(&description)
+    .bind(&icon)
     .fetch_one(&mut *tx)
     .await
     .map_err(|e| Error::msg(e.to_string()))?;
@@ -738,17 +857,56 @@ pub async fn create_team(
 
     tx.commit().await.map_err(|e| Error::msg(e.to_string()))?;
 
-    Ok(TeamView {
-        id: team.id,
-        organization_id: team.organization_id,
-        name: team.name,
-        is_default: team.is_default,
-        archived_at: team.archived_at,
-        deleted_at: team.deleted_at,
-        role: Some(TeamRole::Maintainer),
-        created_at: team.created_at,
-        updated_at: team.updated_at,
-    })
+    Ok(team_to_view(team, Some(TeamRole::Maintainer)))
+}
+
+pub async fn patch_team(
+    pool: &PgPool,
+    actor_id: Uuid,
+    organization_id: Uuid,
+    team_id: Uuid,
+    req: PatchTeam,
+) -> Result<TeamView> {
+    require_org_role(pool, actor_id, organization_id, OrganizationRole::Admin).await?;
+    let name = normalize_name(&req.name)?;
+    let description = normalize_description(req.description)?;
+    let icon = normalize_org_team_icon(req.icon)?;
+
+    let mut tx = pool.begin().await.map_err(|e| Error::msg(e.to_string()))?;
+    let team = sqlx::query_as::<_, Team>(
+        r#"
+        UPDATE teams
+        SET name = $3, description = $4, icon = $5, updated_at = now()
+        WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL
+        RETURNING id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
+        "#,
+    )
+    .bind(team_id)
+    .bind(organization_id)
+    .bind(&name)
+    .bind(&description)
+    .bind(&icon)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?
+    .ok_or(Error::NotFound)?;
+
+    record_audit(
+        &mut tx,
+        organization_id,
+        Some(actor_id),
+        "team.updated",
+        json!({
+            "team_id": team.id,
+            "name": team.name,
+            "description": team.description,
+            "icon": team.icon,
+        }),
+    )
+    .await?;
+    tx.commit().await.map_err(|e| Error::msg(e.to_string()))?;
+
+    Ok(team_to_view(team, Some(TeamRole::Maintainer)))
 }
 
 /// Effective team role for `user_id` on `team_id`.
@@ -885,7 +1043,7 @@ const AUDIT_RETENTION_DAYS: i64 = 365;
 async fn load_team_in_org(pool: &PgPool, organization_id: Uuid, team_id: Uuid) -> Result<Team> {
     sqlx::query_as::<_, Team>(
         r#"
-        SELECT id, organization_id, name, is_default, archived_at, deleted_at, created_at, updated_at
+        SELECT id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
         FROM teams
         WHERE id = $1 AND organization_id = $2
         "#,
@@ -903,6 +1061,8 @@ fn team_to_view(team: Team, role: Option<TeamRole>) -> TeamView {
         id: team.id,
         organization_id: team.organization_id,
         name: team.name,
+        description: team.description,
+        icon: team.icon,
         is_default: team.is_default,
         archived_at: team.archived_at,
         deleted_at: team.deleted_at,
@@ -935,7 +1095,7 @@ pub async fn archive_team(
         UPDATE teams
         SET archived_at = now(), updated_at = now()
         WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL AND archived_at IS NULL
-        RETURNING id, organization_id, name, is_default, archived_at, deleted_at, created_at, updated_at
+        RETURNING id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
         "#,
     )
     .bind(team_id)
@@ -980,7 +1140,7 @@ pub async fn restore_archived_team(
         UPDATE teams
         SET archived_at = NULL, updated_at = now()
         WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL
-        RETURNING id, organization_id, name, is_default, archived_at, deleted_at, created_at, updated_at
+        RETURNING id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
         "#,
     )
     .bind(team_id)
@@ -1065,6 +1225,195 @@ pub async fn soft_delete_team(
     Ok(())
 }
 
+/// Move a team's live content to the organization's default team, then delete the source team.
+pub async fn delete_team_with_disposition(
+    pool: &PgPool,
+    actor_id: Uuid,
+    organization_id: Uuid,
+    team_id: Uuid,
+    disposition: TeamDeleteDisposition,
+) -> Result<()> {
+    if disposition == TeamDeleteDisposition::SoftDelete {
+        return soft_delete_team(pool, actor_id, organization_id, team_id).await;
+    }
+
+    let mut tx = pool.begin().await.map_err(|e| Error::msg(e.to_string()))?;
+    let role: Option<(String,)> = sqlx::query_as(
+        r#"
+        SELECT m.role
+        FROM organization_members m
+        INNER JOIN organizations o ON o.id = m.organization_id
+        WHERE m.organization_id = $1
+          AND m.user_id = $2
+          AND o.deleted_at IS NULL
+        "#,
+    )
+    .bind(organization_id)
+    .bind(actor_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?;
+    let role = role
+        .map(|(role,)| parse_org_role(&role))
+        .transpose()?
+        .ok_or(Error::NotFound)?;
+    if !role.at_least(OrganizationRole::Admin) {
+        return Err(Error::Forbidden);
+    }
+
+    let team = sqlx::query_as::<_, Team>(
+        r#"
+        SELECT id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
+        FROM teams
+        WHERE id = $1 AND organization_id = $2
+        FOR UPDATE
+        "#,
+    )
+    .bind(team_id)
+    .bind(organization_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?
+    .ok_or(Error::NotFound)?;
+    if team.is_default {
+        return Err(Error::BadRequest(
+            "the default team cannot be deleted".into(),
+        ));
+    }
+    if team.deleted_at.is_some() {
+        return Err(Error::NotFound);
+    }
+
+    let default_team_id: Uuid = sqlx::query_scalar(
+        r#"
+        SELECT id
+        FROM teams
+        WHERE organization_id = $1
+          AND is_default
+          AND deleted_at IS NULL
+        FOR UPDATE
+        "#,
+    )
+    .bind(organization_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?
+    .ok_or(Error::NotFound)?;
+
+    for query in [
+        "UPDATE categories SET team_id = $2, updated_at = now() WHERE team_id = $1 AND deleted_at IS NULL",
+        "UPDATE bookmarks SET team_id = $2, updated_at = now() WHERE team_id = $1 AND deleted_at IS NULL",
+        "UPDATE dashboards SET team_id = $2, updated_at = now() WHERE team_id = $1 AND deleted_at IS NULL",
+    ] {
+        sqlx::query(query)
+            .bind(team_id)
+            .bind(default_team_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| Error::msg(e.to_string()))?;
+    }
+
+    sqlx::query(
+        r#"
+        INSERT INTO bookmark_tags (bookmark_id, tag_id)
+        SELECT bt.bookmark_id, destination.id
+        FROM tags source
+        INNER JOIN tags destination
+          ON destination.team_id = $2
+         AND destination.name = source.name
+        INNER JOIN bookmark_tags bt ON bt.tag_id = source.id
+        WHERE source.team_id = $1
+        ON CONFLICT DO NOTHING
+        "#,
+    )
+    .bind(team_id)
+    .bind(default_team_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?;
+
+    sqlx::query(
+        r#"
+        DELETE FROM bookmark_tags bt
+        USING tags source
+        WHERE bt.tag_id = source.id
+          AND source.team_id = $1
+          AND EXISTS (
+              SELECT 1
+              FROM tags destination
+              WHERE destination.team_id = $2
+                AND destination.name = source.name
+          )
+        "#,
+    )
+    .bind(team_id)
+    .bind(default_team_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?;
+
+    sqlx::query(
+        r#"
+        DELETE FROM tags source
+        WHERE source.team_id = $1
+          AND EXISTS (
+              SELECT 1
+              FROM tags destination
+              WHERE destination.team_id = $2
+                AND destination.name = source.name
+          )
+        "#,
+    )
+    .bind(team_id)
+    .bind(default_team_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?;
+
+    sqlx::query("UPDATE tags SET team_id = $2 WHERE team_id = $1")
+        .bind(team_id)
+        .bind(default_team_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| Error::msg(e.to_string()))?;
+
+    sqlx::query("DELETE FROM team_members WHERE team_id = $1")
+        .bind(team_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| Error::msg(e.to_string()))?;
+
+    let deleted_at: chrono::DateTime<chrono::Utc> = sqlx::query_scalar(
+        r#"
+        UPDATE teams
+        SET deleted_at = now(), updated_at = now()
+        WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL
+        RETURNING deleted_at
+        "#,
+    )
+    .bind(team_id)
+    .bind(organization_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?
+    .ok_or(Error::NotFound)?;
+
+    record_audit(
+        &mut tx,
+        organization_id,
+        Some(actor_id),
+        "team.deleted",
+        json!({
+            "team_id": team_id,
+            "name": team.name,
+            "deleted_at": deleted_at,
+            "disposition": "move_to_default",
+        }),
+    )
+    .await?;
+    tx.commit().await.map_err(|e| Error::msg(e.to_string()))
+}
+
 /// Undo a team soft-delete within the grace window (restores content stamped with the team).
 pub async fn restore_deleted_team(
     pool: &PgPool,
@@ -1084,7 +1433,7 @@ pub async fn restore_deleted_team(
         UPDATE teams
         SET deleted_at = NULL, updated_at = now()
         WHERE id = $1 AND organization_id = $2 AND deleted_at IS NOT NULL
-        RETURNING id, organization_id, name, is_default, archived_at, deleted_at, created_at, updated_at
+        RETURNING id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
         "#,
     )
     .bind(team_id)
@@ -1130,7 +1479,7 @@ pub async fn soft_delete_organization(
     require_org_role(pool, actor_id, organization_id, OrganizationRole::Owner).await?;
     let org = sqlx::query_as::<_, Organization>(
         r#"
-        SELECT id, name, created_at, updated_at, deleted_at, invite_links_enabled
+        SELECT id, name, description, icon, created_at, updated_at, deleted_at, invite_links_enabled
         FROM organizations WHERE id = $1
         "#,
     )
@@ -1205,7 +1554,7 @@ pub async fn restore_organization(
         UPDATE organizations
         SET deleted_at = NULL, updated_at = now()
         WHERE id = $1 AND deleted_at IS NOT NULL
-        RETURNING id, name, created_at, updated_at, deleted_at, invite_links_enabled
+        RETURNING id, name, description, icon, created_at, updated_at, deleted_at, invite_links_enabled
         "#,
     )
     .bind(organization_id)
@@ -1229,6 +1578,8 @@ pub async fn restore_organization(
     Ok(OrganizationWorkspace {
         id: org.id,
         name: org.name,
+        description: org.description,
+        icon: org.icon,
         role: OrganizationRole::Owner,
         deleted_at: None,
         invite_links_enabled: org.invite_links_enabled,
