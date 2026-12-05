@@ -246,7 +246,10 @@ async fn remove_member(
     operation_id = "organizations_list_teams",
     path = "/organizations/{id}/teams",
     tag = "organizations",
-    params(("id" = Uuid, Path)),
+    params(
+        ("id" = Uuid, Path),
+        ("include_deleted" = Option<bool>, Query, description = "Include soft-deleted teams (organization admins only)")
+    ),
     responses(
         (status = 200, description = "OK", body = Vec<TeamView>),
         (status = "4XX", description = "Client error", body = crate::error::ErrorBody),
@@ -258,10 +261,20 @@ async fn list_teams(
     State(state): State<AppState>,
     AuthUser(user): AuthUser,
     Path(id): Path<Uuid>,
+    Query(query): Query<ListTeamsQuery>,
 ) -> ApiResult<Json<Vec<TeamView>>> {
-    Ok(Json(
-        db::list_teams_for_member(&state.pool, user.id, id).await?,
-    ))
+    let teams = if query.include_deleted {
+        db::list_teams_for_admin(&state.pool, user.id, id, true).await?
+    } else {
+        db::list_teams_for_member(&state.pool, user.id, id).await?
+    };
+    Ok(Json(teams))
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct ListTeamsQuery {
+    #[serde(default)]
+    include_deleted: bool,
 }
 
 #[utoipa::path(

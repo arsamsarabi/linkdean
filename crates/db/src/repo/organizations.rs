@@ -750,17 +750,38 @@ pub async fn list_teams_for_member(
 ) -> Result<Vec<TeamView>> {
     let org_role =
         require_org_role(pool, user_id, organization_id, OrganizationRole::Guest).await?;
+    list_teams_for_role(pool, user_id, organization_id, org_role, false).await
+}
 
+pub async fn list_teams_for_admin(
+    pool: &PgPool,
+    actor_id: Uuid,
+    organization_id: Uuid,
+    include_deleted: bool,
+) -> Result<Vec<TeamView>> {
+    let org_role =
+        require_org_role(pool, actor_id, organization_id, OrganizationRole::Admin).await?;
+    list_teams_for_role(pool, actor_id, organization_id, org_role, include_deleted).await
+}
+
+async fn list_teams_for_role(
+    pool: &PgPool,
+    user_id: Uuid,
+    organization_id: Uuid,
+    org_role: OrganizationRole,
+    include_deleted: bool,
+) -> Result<Vec<TeamView>> {
     let teams = sqlx::query_as::<_, Team>(
         r#"
         SELECT id, organization_id, name, description, icon, is_default, archived_at, deleted_at, created_at, updated_at
         FROM teams
         WHERE organization_id = $1
-          AND deleted_at IS NULL
+          AND ($2 OR deleted_at IS NULL)
         ORDER BY is_default DESC, lower(name), id
         "#,
     )
     .bind(organization_id)
+    .bind(include_deleted)
     .fetch_all(pool)
     .await
     .map_err(|e| Error::msg(e.to_string()))?;

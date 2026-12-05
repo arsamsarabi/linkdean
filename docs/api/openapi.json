@@ -14482,6 +14482,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Include soft-deleted teams (organization admins only)",
+            "in": "query",
+            "name": "include_deleted",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {

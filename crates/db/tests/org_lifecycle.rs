@@ -89,6 +89,7 @@ async fn soft_delete_team_hides_from_list_and_restores() {
         return;
     };
     let owner = user(&pool, "del-owner").await;
+    let member = user(&pool, "del-member").await;
     let org = db::create_organization(
         &pool,
         &owner,
@@ -98,6 +99,9 @@ async fn soft_delete_team_hides_from_list_and_restores() {
     )
     .await
     .expect("org");
+    db::add_organization_member(&pool, org.id, member.id, OrganizationRole::Member)
+        .await
+        .expect("add member");
     let team = db::create_team(
         &pool,
         owner.id,
@@ -144,6 +148,23 @@ async fn soft_delete_team_hides_from_list_and_restores() {
         .await
         .expect("list");
     assert!(!listed.iter().any(|t| t.id == team.id));
+    let listed_for_admin = db::list_teams_for_admin(&pool, owner.id, org.id, true)
+        .await
+        .expect("admin list including deleted");
+    let deleted = listed_for_admin
+        .iter()
+        .find(|listed_team| listed_team.id == team.id)
+        .expect("soft-deleted team");
+    assert!(deleted.deleted_at.is_some());
+    assert!(!db::list_teams_for_admin(&pool, owner.id, org.id, false)
+        .await
+        .expect("admin list excluding deleted")
+        .iter()
+        .any(|listed_team| listed_team.id == team.id));
+    assert!(matches!(
+        db::list_teams_for_admin(&pool, member.id, org.id, true).await,
+        Err(Error::Forbidden)
+    ));
 
     let restored = db::restore_deleted_team(&pool, owner.id, org.id, team.id)
         .await
