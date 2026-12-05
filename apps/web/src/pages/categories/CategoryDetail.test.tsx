@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { MantineProvider } from '@mantine/core'
 import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Category } from '@/schemas'
 import { CategoryDetail } from './CategoryDetail'
@@ -39,7 +40,7 @@ const actions = {
 
 function renderDetail(category: Category): void {
   render(
-    <MantineProvider>
+    <MantineProvider env="test">
       <CategoryDetail
         category={category}
         ancestors={[]}
@@ -52,23 +53,32 @@ function renderDetail(category: Category): void {
   )
 }
 
+async function openActions(): Promise<void> {
+  await userEvent.click(screen.getByRole('button', { name: 'Category actions' }))
+}
+
 afterEach(cleanup)
 
 describe('CategoryDetail', () => {
-  it('gives the owner every action and links to the library folder', () => {
+  it('keeps Open in library visible and puts other owner actions in a menu', async () => {
     renderDetail(base)
-    for (const name of ['Edit', 'New subcategory', 'Share', 'Duplicate', 'Move to vault', 'Delete']) {
-      expect(screen.getByRole('button', { name })).toBeTruthy()
-    }
     expect(screen.getByRole('link', { name: 'Open in library' }).getAttribute('href')).toBe('/library?folder=c1')
+    for (const name of ['Edit', 'New subcategory', 'Share', 'Duplicate', 'Move to vault', 'Delete']) {
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    }
+    await openActions()
+    for (const name of ['Edit', 'New subcategory', 'Share', 'Duplicate', 'Move to vault', 'Delete']) {
+      expect(await screen.findByRole('menuitem', { name })).toBeTruthy()
+    }
   })
 
-  it('leaves a read-only share with duplicate and comments only', () => {
+  it('leaves a read-only share with duplicate and comments only', async () => {
     renderDetail({ ...base, access: 'read' })
-    expect(screen.getByRole('button', { name: 'Duplicate' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Likes & comments' })).toBeTruthy()
+    await openActions()
+    expect(await screen.findByRole('menuitem', { name: 'Duplicate' })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: 'Likes & comments' })).toBeTruthy()
     for (const name of ['Edit', 'New subcategory', 'Share', 'Move to vault', 'Delete']) {
-      expect(screen.queryByRole('button', { name })).toBeNull()
+      expect(screen.queryByRole('menuitem', { name })).toBeNull()
     }
   })
 })

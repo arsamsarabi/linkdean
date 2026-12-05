@@ -4,6 +4,11 @@ Every release cuts a section: on release, rename `[Unreleased]` to the new versi
 
 ## [Unreleased]
 
+### Changed
+
+- Category detail keeps **Open in library** visible and moves the other actions into a ⋯ menu.
+- App shell main content uses less top padding under the header.
+
 ## [1.0.2] - 2026-12-05
 
 ### Added

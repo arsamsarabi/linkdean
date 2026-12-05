@@ -17,6 +17,7 @@ import {
 import { resolveDefaultLanding } from '@/lib'
 import { isGated } from '@/services'
 import { useShellUi, useUi } from '@/stores'
+import classes from './AppShell.module.css'
 import { AppShellHeader } from './AppShellHeader'
 import { AppSidebar } from './AppSidebar'
 import { MobileTabBar } from './MobileTabBar'
@@ -104,7 +105,7 @@ export function AppShell(): ReactElement {
         <AppSidebar pathname={pathname} search={search} vaultUnlocked={vaultUnlocked} isAdmin={!!user?.is_admin} />
       </MantineAppShell.Navbar>
 
-      <MantineAppShell.Main>
+      <MantineAppShell.Main className={classes.main}>
         <PageContainer pb="xl" fadeIn>
           {me.isError ? (
             <QueryErrorAlert error={me.error} onRetry={() => void me.refetch()} title="Failed to load account" />
