@@ -265,8 +265,8 @@ From a demo library of public sites. Each image follows your GitHub theme, light
     </td>
     <td width="50%" valign="top">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/media/screenshots/explorer-dark.webp" />
-        <img src="docs/media/screenshots/explorer-light.webp" alt="Explorer: Folder tiles with live counts, and folders shared with you" />
+        <source media="(prefers-color-scheme: dark)" srcset="docs/media/screenshots/explorer-folders-dark.webp" />
+        <img src="docs/media/screenshots/explorer-folders-light.webp" alt="Explorer: Folder tiles with live counts, and folders shared with you" />
       </picture>
       <p><strong>Explorer</strong><br /><sub>Folder tiles with live counts, and folders shared with you</sub></p>
     </td>
@@ -281,8 +281,8 @@ From a demo library of public sites. Each image follows your GitHub theme, light
     </td>
     <td width="50%" valign="top">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/media/screenshots/search-dark.webp" />
-        <img src="docs/media/screenshots/search-light.webp" alt="Search: Titles, addresses, notes and tags as you type" />
+        <source media="(prefers-color-scheme: dark)" srcset="docs/media/screenshots/search-results-dark.webp" />
+        <img src="docs/media/screenshots/search-results-light.webp" alt="Search: Titles, addresses, notes and tags as you type" />
       </picture>
       <p><strong>Search</strong><br /><sub>Titles, addresses, notes and tags as you type</sub></p>
     </td>
