@@ -233,6 +233,7 @@ What Linkdean can do today. For planned work see [roadmap.md](./roadmap.md). For
 ## Import / export
 
 - Import: Netscape HTML, Linkdean JSON, Pocket CSV, Raindrop CSV
+- New bookmarks imported from Pocket or Raindrop CSV keep their original saved date when the file provides a valid one
 - Imported bookmarks get metadata and previews in the background
 - Export: Netscape HTML, Linkdean JSON (full account export of owned folders, bookmarks and dashboards; vault items included while unlocked). Optionally **Include archives** to download a zip with the export file plus every archived copy you can read (locked vault copies are skipped)
 - **Agent Skills / MCP** (experimental, off unless the server sets `EXPERIMENTAL_AGENT_SKILLS=true`; [guide](../guides/agent-skills.md)) for coding and research agents (Claude Code, Codex, Cursor and others):

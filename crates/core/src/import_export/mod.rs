@@ -366,6 +366,11 @@ pub fn parse_linkdean_json(raw: &str) -> Result<ParsedImport> {
 pub fn parse_pocket_csv(raw: &str) -> Result<ParsedImport> {
     let mut parsed = ParsedImport::default();
     let mut rdr = csv::Reader::from_reader(raw.as_bytes());
+    let time_added_column = rdr
+        .headers()
+        .map_err(|e| Error::BadRequest(e.to_string()))?
+        .iter()
+        .position(|header| header.eq_ignore_ascii_case("time_added"));
     for row in rdr.records() {
         let row = row.map_err(|e| Error::BadRequest(e.to_string()))?;
         // title,url,time_added,tags,status
@@ -381,7 +386,7 @@ pub fn parse_pocket_csv(raw: &str) -> Result<ParsedImport> {
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .collect();
-        parsed.bookmarks.push(ParsedBookmark::new(
+        let mut bookmark = ParsedBookmark::new(
             CreateBookmark {
                 url,
                 title: Some(if title.is_empty() {
@@ -397,7 +402,12 @@ pub fn parse_pocket_csv(raw: &str) -> Result<ParsedImport> {
                 ..Default::default()
             },
             None,
-        ));
+        );
+        bookmark.created_at = time_added_column
+            .and_then(|column| row.get(column))
+            .and_then(|value| value.trim().parse::<i64>().ok())
+            .and_then(|seconds| DateTime::from_timestamp(seconds, 0));
+        parsed.bookmarks.push(bookmark);
     }
     Ok(parsed)
 }
@@ -460,7 +470,7 @@ pub fn parse_raindrop_csv(raw: &str) -> Result<ParsedImport> {
             .or_else(|| idx("excerpt"))
             .and_then(|i| row.get(i))
             .map(|s| s.to_string());
-        parsed.bookmarks.push(ParsedBookmark::new(
+        let mut bookmark = ParsedBookmark::new(
             CreateBookmark {
                 url,
                 title: Some(title),
@@ -472,7 +482,12 @@ pub fn parse_raindrop_csv(raw: &str) -> Result<ParsedImport> {
                 ..Default::default()
             },
             folder,
-        ));
+        );
+        bookmark.created_at = idx("created")
+            .and_then(|column| row.get(column))
+            .and_then(|value| DateTime::parse_from_rfc3339(value.trim()).ok())
+            .map(|date| date.with_timezone(&Utc));
+        parsed.bookmarks.push(bookmark);
     }
     Ok(parsed)
 }
@@ -717,6 +732,49 @@ mod tests {
         assert_eq!(parsed.bookmarks.len(), 1);
         assert_eq!(parsed.bookmarks[0].bookmark.url, "https://pocket.example");
         assert_eq!(parsed.bookmarks[0].bookmark.tags, vec!["foo", "bar"]);
+    }
+
+    #[test]
+    fn parse_pocket_csv_preserves_valid_timestamp() {
+        let raw = "title,url,time_added,tags,status\n\
+                   Valid,https://valid.example,1,foo|bar,0\n\
+                   Malformed,https://bad.example,not-a-date,,0\n\
+                   Out of range,https://range.example,9223372036854775807,,0\n\
+                   Empty,https://empty.example,,,0\n";
+        let parsed = parse_pocket_csv(raw).unwrap();
+        assert_eq!(parsed.bookmarks.len(), 4);
+        assert_eq!(
+            parsed.bookmarks[0].created_at,
+            DateTime::from_timestamp(1, 0)
+        );
+        assert!(parsed.bookmarks[1..].iter().all(|b| b.created_at.is_none()));
+
+        let without_date = "title,url,tags,status\nNo date,https://undated.example,123,0\n";
+        let parsed = parse_pocket_csv(without_date).unwrap();
+        assert_eq!(parsed.bookmarks.len(), 1);
+        assert!(parsed.bookmarks[0].created_at.is_none());
+    }
+
+    #[test]
+    fn parse_raindrop_csv_preserves_valid_timestamp_and_folder() {
+        let raw = "title,link,folder,created\n\
+                   Valid,https://valid.example,Examples,2024-03-01T10:20:30+02:00\n\
+                   Malformed,https://bad.example,Examples,not-a-date\n\
+                   Empty,https://empty.example,Examples,\n";
+        let parsed = parse_raindrop_csv(raw).unwrap();
+        assert_eq!(parsed.bookmarks.len(), 3);
+        assert_eq!(
+            parsed.bookmarks[0].created_at.unwrap().to_rfc3339(),
+            "2024-03-01T08:20:30+00:00"
+        );
+        assert!(parsed.bookmarks[1..].iter().all(|b| b.created_at.is_none()));
+        assert_eq!(parsed.bookmarks[0].categories, vec![0]);
+        assert_eq!(parsed.categories[0].name, "Examples");
+
+        let without_date = "title,link\nNo date,https://undated.example\n";
+        let parsed = parse_raindrop_csv(without_date).unwrap();
+        assert_eq!(parsed.bookmarks.len(), 1);
+        assert!(parsed.bookmarks[0].created_at.is_none());
     }
 
     #[test]

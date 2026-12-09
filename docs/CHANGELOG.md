@@ -4,6 +4,10 @@ Every release cuts a section: on release, rename `[Unreleased]` to the new versi
 
 ## [Unreleased]
 
+### Fixed
+
+- New bookmarks imported from Pocket or Raindrop CSV keep their original saved date when it is available and valid.
+
 ## [1.0.3] - 2026-12-05
 
 ### Added
