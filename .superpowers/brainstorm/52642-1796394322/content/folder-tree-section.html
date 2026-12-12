@@ -1,0 +1,71 @@
+<h2>Design §1 — Folder sidebar tree</h2>
+<p class="subtitle">Sliding 3-level window · always on · sibling “Show more”. Pick the look that fits Linkdean’s sidebar.</p>
+
+<div class="section">
+  <p class="label">Decisions locked</p>
+  <ul>
+    <li>Always show the tree (no “recent folders” collapsed list)</li>
+    <li>At most 3 indent levels visible; deeper = slide the window</li>
+    <li>~8 children, then <strong>Show more</strong> at that level</li>
+    <li>Keep the filter field</li>
+    <li>Unsorted stays at the top of the list</li>
+  </ul>
+</div>
+
+<p class="label">How do you climb back when the window has slid?</p>
+
+<div class="cards">
+  <div class="card" data-choice="crumb-row" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup" style="margin:0;border:0;box-shadow:none;">
+        <div class="mockup-body" style="background:#1a1b1e;color:#c1c2c5;font:12px/1.4 system-ui;padding:12px;min-height:280px;">
+          <div style="opacity:.55;font-size:10px;letter-spacing:.06em;margin-bottom:8px;">FOLDERS</div>
+          <input class="mock-input" placeholder="Filter folders" style="width:100%;margin-bottom:10px;font-size:11px;padding:6px 8px;">
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:10px;padding:6px 8px;background:#25262b;border-radius:6px;font-size:11px;">
+            <span style="opacity:.7;">Work</span>
+            <span style="opacity:.4;">/</span>
+            <span style="opacity:.7;">Clients</span>
+            <span style="opacity:.4;">›</span>
+            <span style="color:#a78bfa;">Acme</span>
+          </div>
+          <div style="padding:4px 8px;opacity:.9;">📁 2024</div>
+          <div style="padding:4px 8px 4px 22px;">📁 Q1</div>
+          <div style="padding:4px 8px 4px 22px;">📁 Q2</div>
+          <div style="padding:4px 8px 4px 36px;background:#2c2e33;border-radius:4px;">📁 Invoices</div>
+          <div style="padding:4px 8px 4px 22px;opacity:.55;font-size:11px;">Show 12 more…</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A — Crumb bar</h3>
+      <p>Ancestors sit in a compact path above the visible branch. Click a segment to jump back. Clear and familiar.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="parent-row" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup" style="margin:0;border:0;box-shadow:none;">
+        <div class="mockup-body" style="background:#1a1b1e;color:#c1c2c5;font:12px/1.4 system-ui;padding:12px;min-height:280px;">
+          <div style="opacity:.55;font-size:10px;letter-spacing:.06em;margin-bottom:8px;">FOLDERS</div>
+          <input class="mock-input" placeholder="Filter folders" style="width:100%;margin-bottom:10px;font-size:11px;padding:6px 8px;">
+          <div style="padding:4px 8px;display:flex;align-items:center;gap:6px;opacity:.75;">
+            <span>‹</span><span>Acme</span>
+          </div>
+          <div style="padding:4px 8px;opacity:.9;">📁 2024</div>
+          <div style="padding:4px 8px 4px 22px;">📁 Q1</div>
+          <div style="padding:4px 8px 4px 22px;">📁 Q2</div>
+          <div style="padding:4px 8px 4px 36px;background:#2c2e33;border-radius:4px;">📁 Invoices</div>
+          <div style="padding:4px 8px 4px 22px;opacity:.55;font-size:11px;">Show 12 more…</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B — Back-to-parent row</h3>
+      <p>One “‹ Parent” row at the top of the window. Less chrome; multi-level jumps take extra clicks.</p>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <p class="subtitle">Click A or B, then reply here. Recommend <strong>A</strong> — deep trees need fast jumps up the path.</p>
+</div>

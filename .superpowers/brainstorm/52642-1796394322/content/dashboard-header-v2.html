@@ -1,0 +1,66 @@
+<h2>Design §2 — Dashboard header (revised)</h2>
+<p class="subtitle">Per-user, per-dashboard header style. Default = Comfortable (left).</p>
+
+<div class="section">
+  <p class="label">Config</p>
+  <ul>
+    <li>Stored per viewer × dashboard (like pin — your choice, not the owner’s layout)</li>
+    <li>Switcher in the dashboard ⋯ menu: <strong>Header: Comfortable</strong> / <strong>Header: Compact</strong></li>
+    <li>Default for every dashboard: <strong>Comfortable</strong></li>
+  </ul>
+</div>
+
+<div class="cards">
+  <div class="card" data-choice="comfortable" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup" style="margin:0;border:0;box-shadow:none;">
+        <div class="mockup-header">Comfortable (default)</div>
+        <div class="mockup-body" style="background:#141517;color:#c1c2c5;font:13px/1.4 system-ui;padding:16px 20px;min-height:200px;">
+          <div style="opacity:.5;font-size:11px;margin-bottom:2px;">Friday, December 4</div>
+          <div style="margin-bottom:14px;font-size:15px;">Good afternoon, itsmearsam</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
+            <div style="font-size:22px;font-weight:700;color:#fff;">ONI bookmarks</div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span style="background:#25262b;padding:6px 10px;border-radius:6px;font-size:12px;">ONI bookmarks ▾</span>
+              <span style="opacity:.6;">⋯</span>
+              <span style="background:#8458B3;color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;">Edit layout</span>
+            </div>
+          </div>
+          <div style="opacity:.75;font-size:12px;margin-bottom:12px;">13 bookmarks · +11 this week · 0 unread · 0 favorites · 2 opened (24h)</div>
+          <div style="background:#25262b;border-radius:8px;padding:8px 12px;opacity:.7;font-size:12px;">Filter this dashboard…</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>Comfortable</h3>
+      <p>Greeting, one-line stats, filter. Collapses to Compact while you scroll this board, then restores when you return to top.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="compact" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup" style="margin:0;border:0;box-shadow:none;">
+        <div class="mockup-header">Compact</div>
+        <div class="mockup-body" style="background:#141517;color:#c1c2c5;font:13px/1.4 system-ui;padding:12px 20px;min-height:200px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div style="font-size:18px;font-weight:700;color:#fff;">ONI bookmarks</div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span style="background:#25262b;padding:6px 10px;border-radius:6px;font-size:12px;">ONI bookmarks ▾</span>
+              <span style="opacity:.6;">⋯</span>
+              <span style="background:#8458B3;color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;">Edit layout</span>
+            </div>
+          </div>
+          <div style="margin-top:14px;background:#25262b;border-radius:8px;padding:8px 12px;opacity:.7;font-size:12px;">Filter this dashboard…</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>Compact</h3>
+      <p>Title + actions always. Filter stays so you can still narrow the board. No greeting or stats line.</p>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <p class="subtitle">Reply to confirm §2, or tweak (e.g. hide filter in Compact, owner-shared setting instead of per-viewer).</p>
+</div>
