@@ -437,6 +437,7 @@ pub fn parse_raindrop_csv(raw: &str) -> Result<ParsedImport> {
         }
         let title = idx("title")
             .and_then(|i| row.get(i))
+            .filter(|s| !s.trim().is_empty())
             .unwrap_or("Untitled")
             .to_string();
         let folder = idx("folder")
@@ -466,10 +467,11 @@ pub fn parse_raindrop_csv(raw: &str) -> Result<ParsedImport> {
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .collect();
-        let note = idx("note")
-            .or_else(|| idx("excerpt"))
-            .and_then(|i| row.get(i))
-            .map(|s| s.to_string());
+        let note = ["note", "excerpt"]
+            .into_iter()
+            .filter_map(|name| idx(name).and_then(|i| row.get(i)))
+            .find(|s| !s.trim().is_empty())
+            .map(str::to_owned);
         let mut bookmark = ParsedBookmark::new(
             CreateBookmark {
                 url,
@@ -612,6 +614,18 @@ pub fn new_id() -> Uuid {
 mod tests {
     use super::*;
     use crate::{BookmarkExport, CategoryExport};
+
+    #[test]
+    fn raindrop_import_treats_blank_fields_as_missing() {
+        let csv = "url,title,note,excerpt\nhttps://a.example,, ,Excerpt\nhttps://b.example,  ,,\n";
+        let parsed = parse_raindrop_csv(csv).unwrap();
+        let first = &parsed.bookmarks[0].bookmark;
+        let second = &parsed.bookmarks[1].bookmark;
+        assert_eq!(first.title.as_deref(), Some("Untitled"));
+        assert_eq!(first.description.as_deref(), Some("Excerpt"));
+        assert_eq!(second.title.as_deref(), Some("Untitled"));
+        assert_eq!(second.description, None);
+    }
 
     #[test]
     fn raindrop_import_caps_folders() {
