@@ -602,6 +602,9 @@ fn decode_numeric_entity(candidate: &str) -> Option<(char, usize)> {
         return None;
     }
     let code = u32::from_str_radix(digits, radix).ok()?;
+    if code == 0 {
+        return None;
+    }
     let ch = char::from_u32(code)?;
     Some((ch, semi + 1))
 }
@@ -689,6 +692,8 @@ mod tests {
         assert_eq!(html_unescape("&#x27;"), "'");
         assert_eq!(html_unescape("&#X27;"), "'");
         assert_eq!(html_unescape("&#8211;"), "–");
+        assert_eq!(html_unescape("&#38;lt;"), "&lt;");
+        assert_eq!(html_unescape("&#x20AC;"), "€");
 
         // Malformed input stays unchanged
         assert_eq!(html_unescape("&#xZZ;"), "&#xZZ;");
@@ -696,7 +701,21 @@ mod tests {
         assert_eq!(html_unescape("&#8217"), "&#8217");
         assert_eq!(html_unescape("&#;"), "&#;");
         assert_eq!(html_unescape("&#x;"), "&#x;");
+        assert_eq!(html_unescape("&#0;"), "&#0;");
+        assert_eq!(html_unescape("&#x0;"), "&#x0;");
         assert_eq!(html_unescape("&#1114112;"), "&#1114112;");
+    }
+
+    #[test]
+    fn netscape_import_decodes_entity_in_title() {
+        let html = r#"<DL><p>
+<DT><A HREF="https://a.example">Rock &#8217;n&#8217; roll</A>
+</DL>"#;
+        let parsed = parse_netscape(html).unwrap();
+        assert_eq!(
+            parsed.bookmarks[0].bookmark.title.as_deref(),
+            Some("Rock ’n’ roll")
+        );
     }
 
     #[test]
