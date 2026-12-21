@@ -248,7 +248,7 @@ pub fn parse_netscape(html: &str) -> Result<ParsedImport> {
                 })
                 .unwrap_or_default();
             let folder = stack.last().copied();
-            parsed.bookmarks.push(ParsedBookmark::new(
+            let mut bookmark = ParsedBookmark::new(
                 CreateBookmark {
                     url,
                     title: Some(title),
@@ -260,7 +260,11 @@ pub fn parse_netscape(html: &str) -> Result<ParsedImport> {
                     ..Default::default()
                 },
                 folder,
-            ));
+            );
+            bookmark.created_at = attr_value(line, "add_date")
+                .and_then(|value| value.trim().parse::<i64>().ok())
+                .and_then(|seconds| DateTime::from_timestamp(seconds, 0));
+            parsed.bookmarks.push(bookmark);
         }
     }
 
@@ -890,6 +894,24 @@ mod tests {
             Some("Fish & chips")
         );
         assert_eq!(parsed.bookmarks[1].bookmark.description, None);
+    }
+
+    #[test]
+    fn netscape_import_reads_add_date() {
+        let html = r#"<DL><p>
+<DT><A HREF="https://a.example" ADD_DATE="1700000000">A</A>
+<DT><A HREF="https://b.example" ADD_DATE="abc">B</A>
+<DT><A HREF="https://c.example">C</A>
+</DL>"#;
+        let parsed = parse_netscape(html).unwrap();
+        assert_eq!(
+            parsed.bookmarks[0]
+                .created_at
+                .map(|date| date.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)),
+            Some("2023-11-14T22:13:20Z".to_string())
+        );
+        assert!(parsed.bookmarks[1].created_at.is_none());
+        assert!(parsed.bookmarks[2].created_at.is_none());
     }
 
     #[test]
